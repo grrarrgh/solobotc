@@ -2,6 +2,12 @@
 
 Newest first. Each release is headed with its version, the one log.txt's `Version:` line shows (from `version` in `src/setup.js` and `package.json`): a release with new features or improvements raises the middle number (2.5.0), one with only bug fixes or superficial changes the last (2.5.1). An entry without one shipped as the version below it; versions before 2.4.0 weren't recorded here.
 
+## v2.20.2 — Superficial Changes: visitor stats
+
+- The page now counts visits with GoatCounter (https://solobotc.goatcounter.com): one script tag at the end of `index.html`, loaded `async` so it never holds up the game. GitHub Pages has no visitor stats of its own.
+- GoatCounter uses no cookies and stores no personal data, so the page needs no cookie banner. It counts page loads only; nothing about the game itself (seats, scripts, choices) is sent.
+- The game plays the same: only `index.html` and the version changed.
+
 ## v2.20.1 — Superficial Changes: easier to find in search engines
 
 - The page's title was just "Solo Clocktower", which nobody searches for yet. It is now "Solo Clocktower – Single-Player Blood on the Clocktower". The search description and link preview now read "A free, fan-made way to play Blood on the Clocktower solo in your browser, on the good team against computer players. Trouble Brewing, Sects & Violets and more." They keep saying it's a free, fan-made project, as do the About section and the footer.
