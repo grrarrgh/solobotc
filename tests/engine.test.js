@@ -2320,6 +2320,22 @@ test("the debug log shows who the evil team is framing", () => {
   );
 });
 
+test("in an Atheist game, the debug log says whom the Storyteller's false information frames, not an evil team", () => {
+  const { s, e, p } = atheistBase("log-atheist-goat");
+
+  s.scapegoat = p[1].id;
+  s.phase = "night";
+  s.night = 1;
+  s.day = 0;
+  e.start();
+  e.finish("good", "Test complete.");
+
+  const log = e.debugLog();
+
+  assert.ok(log.includes(`The Storyteller's false information frames: ${logNames(s)[p[1].seat]}`));
+  assert.ok(!log.includes("Evil team is framing"));
+});
+
 // ── Opinions, kill priorities, Gambler ───────────────────────
 
 const memory = (role, text, targets, night = 1) => ({
@@ -6099,6 +6115,32 @@ test("a failed Professor exposes a liar, whose word then counts the other way", 
 
   assert.equal(why.score, 2);
   assert.match(why.reasons[0], /vouched for them, but .* lied/);
+});
+
+test("the player an NPC Professor brings back is trusted too: a Professor only brings back a Townsfolk", () => {
+  const { s, p, strat, e } = bmrNight("professor-trust", [null, "professor", "chef"]);
+  const [, prof, chef, baron] = p;
+
+  chef.alive = false;
+  // (Suspected before they died.)
+  s.statements = [
+    { byId: baron.id, day: 1, type: "suspicious", targetId: chef.id, source: "info" },
+  ];
+  strat.professor = () => chef;
+  e.night();
+
+  assert.ok(chef.alive);
+  assert.equal(s.confirmed[prof.id].level, "likely");
+  assert.equal(s.confirmed[chef.id].level, "likely");
+  assert.ok(
+    s.audit.some(
+      (x) =>
+        x.type === "confirmed" &&
+        x.text ===
+          `${chef.label} is almost certainly good: ${prof.label} chose them as the Professor, and they came back to life: a Professor only brings back a Townsfolk.`,
+    ),
+  );
+  assert.ok(new SimpleStrategy().evidence(s, p[2], chef).score < 0);
 });
 
 test("each speaker counts once in a player's reasons", () => {
@@ -14015,6 +14057,61 @@ test("in an Atheist game, a Snake Charmer choosing the pretend Demon misses", ()
       (x) => x.type === "snakecharmer" && /no effect: the Storyteller only pretends they're the Demon/.test(x.text),
     ),
   );
+});
+
+test("in an Atheist game, the Balloonist goes by the pretence: each type in play in turn, the pretend Demon and Minions too, never nothing", () => {
+  for (let seed = 0; seed < 20; seed++) {
+    const { s, p } = atheistBase(`atheist-balloon-${seed}`);
+    const b = infoOf("balloonist");
+    const types = [];
+
+    // (Everyone a Townsfolk, as in an Atheist game with no Outsiders: by
+    // their true types, there'd be nothing to show after Night 1.)
+    role(p[1], "balloonist", "good");
+    role(p[2], "chef", "good");
+
+    for (let night = 1; night <= 6; night++) {
+      const m = b.truth(s, p[1]);
+
+      assert.notEqual(m.text, "No information.", `seed ${seed}`);
+      b.keep(s, p[1], { ...m, functioning: true });
+      types.push(team(registeredRole(byId(s, m.targets[0]))));
+    }
+
+    // (The pretend Poisoner and Imp, and the Townsfolk: each once, in a
+    // random order, then again.)
+    assert.deepEqual([...types.slice(0, 3)].sort(), ["demon", "minion", "townsfolk"], `seed ${seed}`);
+    assert.deepEqual([...types.slice(3)].sort(), ["demon", "minion", "townsfolk"], `seed ${seed}`);
+    types.slice(1).forEach((k, i) => assert.notEqual(k, types[i], `seed ${seed}`));
+  }
+});
+
+test("in an Atheist game, the Storyteller doesn't spend a rule break on the Balloonist's first night (any player is right); a later one shows the same type again, by the pretence", () => {
+  const { s, p } = atheistBase();
+  const strat = new SimpleStrategy();
+  const type = (m) => team(registeredRole(byId(s, m.targets[0])));
+
+  role(p[1], "balloonist", "good");
+  s.phase = "night";
+  s.night = 1;
+  // (Every roll a rule break.)
+  s.r = () => 0;
+
+  const first = nightInfo(s, p[1], strat);
+
+  assert.ok(first.functioning);
+  assert.equal(s.atheist.breaks, 0);
+
+  s.night = 2;
+
+  const second = nightInfo(s, p[1], strat);
+
+  assert.ok(!second.functioning);
+  assert.equal(s.atheist.breaks, 1);
+  assert.equal(type(second), type(first));
+
+  // (In any other game, the first night goes on as before.)
+  assert.ok(!infoOf("balloonist").known(base("no-atheist"), p[1]));
 });
 
 test("Atheist games play out to the end without errors", () => {

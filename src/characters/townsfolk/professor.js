@@ -70,8 +70,11 @@ export const professor = {
   // them.
   //
   // A Professor whose choice came back says so too, and the town can
-  // believe them (almost: a Shabaloth brings players back too); so does one
-  // whose choice stayed dead without having claimed a Townsfolk.
+  // believe them (almost: a Shabaloth brings players back too), and the
+  // player they brought back, whom a Professor only brings back as a
+  // Townsfolk (almost: one the Mezepheles turned evil is still a
+  // Townsfolk); so does one whose choice stayed dead without having claimed
+  // a Townsfolk.
   professorReveals() {
     const s = this.s;
 
@@ -88,6 +91,7 @@ export const professor = {
 
       if (t.alive) {
         this.confirm(p, "likely", `${t.label}, whom they chose as the Professor, came back to life`);
+        this.confirm(t, "likely", `${p.label} chose them as the Professor, and they came back to life: a Professor only brings back a Townsfolk`);
       }
     }
 

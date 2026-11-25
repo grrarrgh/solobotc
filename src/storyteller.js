@@ -858,8 +858,10 @@ export function nightInfo(s, p, strat) {
     p.poisoned &&
     s.poisoned === p.id &&
     FIRST_NIGHT.includes(role);
-  // (What everyone already knows can't be wrong: see each character's
-  // `known`, as the Undertaker's on a day nobody died by execution.)
+  // (What everyone already knows can't be wrong, nor can information where
+  // any answer is right: see each character's `known`, as the Undertaker's
+  // on a day nobody died by execution, or the Balloonist's first night in an
+  // Atheist game.)
   const mode = poisonerPick
     ? "lie"
     : infoOf(role)?.known?.(s, p)

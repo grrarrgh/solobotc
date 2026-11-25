@@ -342,9 +342,14 @@ export function formatLog(s) {
 
       const goat = byId(s, e.data.scapegoat);
 
+      // (In an Atheist game nobody is evil: the player framed is the one the
+      // Storyteller's false information points at when it breaks the rules;
+      // see storyteller.js framed().)
       if (goat) {
         lines.push(
-          `  Evil team is framing: ${rename(goat.label)}${e.data.scapegoatWhy ? ` (${e.data.scapegoatWhy})` : ""}`,
+          `  ${s.atheist ? "The Storyteller's false information frames" : "Evil team is framing"}: ${rename(goat.label)}${
+            e.data.scapegoatWhy ? ` (${e.data.scapegoatWhy})` : ""
+          }`,
         );
       }
 
