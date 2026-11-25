@@ -116,6 +116,11 @@ section {
   }
 }
 
+/* About's link to suggest a new script, under the scripts. */
+.setup-info .suggest-script a {
+  color: #f0cf83;
+}
+
 .site-footer {
   max-width: 1100px;
   margin: 0 auto;

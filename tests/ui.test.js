@@ -348,6 +348,12 @@ test("under the setup card: How to play (collapsed), About, hidden with it; a fo
   assert.match(html, /<details id="how-to-play" class="panel">\s*<summary><h2>How to play<\/h2><\/summary>/);
   assert.match(html, /<b>Ask<\/b>[\s\S]*?<b>Start Nominations<\/b>[\s\S]*?<b>Raise hand<\/b>/);
   assert.match(html, /<section class="about">[\s\S]*?fan-made[\s\S]*?not for commercial use/);
+  // About has a link to suggest a script (a Google Form: no account needed),
+  // after the scripts and above the Ko-fi button.
+  assert.match(
+    html,
+    /<\/ul>\s*(<!--[\s\S]*?-->\s*)?<p class="suggest-script">[\s\S]*?<a\s+id="suggest-script"\s+href="https:\/\/forms\.gle\/SMB8tyhkvgmUThhY9"\s+target="_blank"\s+rel="noopener"\s*>Suggest a script<\/a\s*>\s*<\/p>\s*<p>\s*<a href="https:\/\/ko-fi\.com\//,
+  );
   assert.match(html, /<\/main>\s*<footer class="site-footer">\s*This project is not affiliated with The Pandemonium Institute\. All roles,\s+content are the property of Steven Medway and The Pandemonium Institute\./);
   assert.match(app, /\$\("setup"\)\.hidden = true;\s*\$\("setup-info"\)\.hidden = true;/);
   assert.match(app, /\$\("setup"\)\.hidden = false;\s*\$\("setup-info"\)\.hidden = false;/);
