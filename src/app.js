@@ -248,9 +248,45 @@ function start() {
     $("game").hidden = false;
 
     render();
+    countEvent(
+      `Game started: ${s.script.meta.name}`,
+      "game-start",
+      s.script.meta.name,
+    );
     selfPlayLoop();
   } catch (err) {
     $("error").textContent = err.message;
+  }
+}
+
+// ── Visitor stats ────────────────────────────────────────────
+
+// "Harold Holt's Revenge" → "harold-holts-revenge".
+const slug = (x) =>
+  String(x)
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+// Counts a game started or finished as a GoatCounter event (the script tag
+// at the end of index.html), named by its script and winner only: never the
+// seats, seed or anything you chose. GoatCounter isn't there if an ad blocker
+// stopped it, and it ignores localhost itself; self-play games aren't counted.
+// Started in start(), finished in reveal().
+function countEvent(title, ...parts) {
+  if (SELF_PLAY || !window.goatcounter?.count) {
+    return;
+  }
+
+  try {
+    window.goatcounter.count({
+      path: parts.map(slug).join("/"),
+      title,
+      event: true,
+    });
+  } catch {
+    // Stats never get in the way of the game.
   }
 }
 
@@ -1729,6 +1765,12 @@ function reveal() {
     $("private-panel").open = false;
     $("public-panel").open = false;
     $("reveal-panel").open = false;
+    countEvent(
+      `Game finished: ${r.script}, ${r.winner} wins`,
+      "game-end",
+      r.script,
+      r.winner,
+    );
   }
 
   updateLogLink();

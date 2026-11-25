@@ -880,7 +880,7 @@ export function createState(
     : null;
 
   const s = {
-    version: "2.20.2",
+    version: "2.20.3",
     script,
     seats,
     seed: String(seed),

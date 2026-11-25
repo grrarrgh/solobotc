@@ -2,6 +2,12 @@
 
 Newest first. Each release is headed with its version, the one log.txt's `Version:` line shows (from `version` in `src/setup.js` and `package.json`): a release with new features or improvements raises the middle number (2.5.0), one with only bug fixes or superficial changes the last (2.5.1). An entry without one shipped as the version below it; versions before 2.4.0 weren't recorded here.
 
+## v2.20.3 — Superficial Changes: games started and finished in the visitor stats
+
+- GoatCounter now counts each game started and finished as an event, as well as page loads. A game is counted as started when New game deals it (`start()` in `src/app.js`) and as finished once, when its Final reveal first shows (`reveal()`). The events are named by the script and the winner only, e.g. `game-start/trouble-brewing` and `game-end/trouble-brewing/good` (`storyteller` when the Atheist's Storyteller wins). They show with titles such as "Game finished: Trouble Brewing, good wins". Comparing the two counts for a script gives how many games are finished and how often good wins. GoatCounter keeps nothing that links one player's start to their finish.
+- Nothing else about a game is sent (no seats, seed or choices). Self-play games (`?selfplay`) aren't counted. GoatCounter already ignores localhost, so local testing isn't either. If an ad blocker stops GoatCounter from loading, nothing is counted and the game plays as usual (`countEvent()`).
+- The game plays the same: only `src/app.js`, a comment in `index.html` and the version changed. A new test checks the wiring (`tests/ui.test.js`).
+
 ## v2.20.2 — Superficial Changes: visitor stats
 
 - The page now counts visits with GoatCounter (https://solobotc.goatcounter.com): one script tag at the end of `index.html`, loaded `async` so it never holds up the game. GitHub Pages has no visitor stats of its own.

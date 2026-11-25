@@ -558,3 +558,11 @@ test("self-play notes your Al-Hadikhia choice as to live or to die", () => {
 
   assert.match(selfplay, /c\.liveOrDie \? `chose to \$\{character\} \(Al-Hadikhia\)\.`/);
 });
+
+test("GoatCounter counts games started and finished, by script and winner only", () => {
+  assert.match(html, /<script data-goatcounter="https:\/\/solobotc\.goatcounter\.com\/count" async src="\/\/gc\.zgo\.at\/count\.js"><\/script>/);
+  assert.match(app, /function countEvent\(title, \.\.\.parts\) \{\s*if \(SELF_PLAY \|\| !window\.goatcounter\?\.count\) \{\s*return;/);
+  assert.match(app, /path: parts\.map\(slug\)\.join\("\/"\),\s*title,\s*event: true,/);
+  assert.match(app, /render\(\);\s*countEvent\(\s*`Game started: \$\{s\.script\.meta\.name\}`,\s*"game-start",\s*s\.script\.meta\.name,\s*\);/);
+  assert.match(app, /if \(!shownGameOver\) \{[\s\S]*?countEvent\(\s*`Game finished: \$\{r\.script\}, \$\{r\.winner\} wins`,\s*"game-end",\s*r\.script,\s*r\.winner,\s*\);/);
+});
