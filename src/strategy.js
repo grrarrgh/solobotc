@@ -24,6 +24,7 @@ import {
   JUGGLER_CLAIM_GUESS_CHANCE,
   ONCE_PER_GAME,
   VIGORMORTIS_MINION_PRIORITY,
+  VIGORMORTIS_SPARES,
   PITHAG_EVIL_CHANCE,
   CERENOVUS_EVIL_CHANCE,
   GOOD_VOTE_CHANCE,
@@ -201,6 +202,18 @@ export const fooledBy = (p, x) =>
 // either is the Bounty Hunter's evil Townsfolk (see bountyhunter.js).
 const blind = (p, x) => unknownMate(p, x);
 
+// Whether the Vigormortis p knows x is one of its Minions, whom it would
+// rather kill (they keep their ability: see VIGORMORTIS_MINION_PRIORITY):
+// a teammate it knows, or one who showed they're evil in public (a
+// Psychopath's kill, a Goblin claim: see engine outed()). Kept apart by the
+// Poppy Grower, it knows no others. (Never a Minion whose ability does
+// nothing once dead, such as the Goblin: it avoids killing them, as any
+// Demon does. See VIGORMORTIS_SPARES.)
+const vigorKnows = (s, p, x) =>
+  team(x.role) === "minion" &&
+  !VIGORMORTIS_SPARES.includes(x.role) &&
+  (!blind(p, x) || (s.outed ?? []).some((o) => o.id === x.id));
+
 // Whether p is a living good Empath (or one who thinks so) hiding behind a
 // cover story while more than COME_CLEAN_ALIVE are alive: they keep it
 // until they're nominated (see engine dawnComeClean(), nominationReveals()),
@@ -351,6 +364,18 @@ export const twinSafe = (s, x) =>
 
 // `pool` without either twin, while both live (see twinSafe()).
 export const untwinned = (s, pool) => pool.filter((x) => !twinSafe(s, x));
+
+// Whether x is the Evil Twin, whom neither the Demon nor the Storyteller
+// ever chooses to die, all game long (not only while both twins live, as
+// twinSafe()): not the Demon's kill (see demon()), nor a death the
+// Storyteller picks (the Gossip's, the Pit-Hag's, the Boomdandy's, Lil'
+// Monsta's, Legion's, the Mayor's bounce). The town can still execute them,
+// and a good player's ability (a Slayer's shot) can still kill them.
+export const evilTwin = (s, x) => Boolean(s.twins) && x.id === s.twins.evilId && x.role === "eviltwin";
+
+// `pool` without the Evil Twin, for a death the Demon or the Storyteller
+// chooses (see evilTwin()).
+export const twinSpared = (s, pool) => pool.filter((x) => !evilTwin(s, x));
 
 // How an NPC says a piece of their information out loud: in their own
 // words, without repeating their character's name ("Snake Charmer: chose
@@ -960,7 +985,10 @@ export class SimpleStrategy {
       );
     }
 
-    // ...or t passed on a claim that isn't what that player told p.
+    // ...or t passed on a claim that isn't what that player told p. (Not
+    // once that player has shown they're evil in public, a Psychopath's kill
+    // or a Goblin claim: their earlier claim was a lie, and t passed it on
+    // truly. See engine outed().)
     for (const [id, x] of Object.entries(p.secondHand ?? {})) {
       const about = byId(s, id);
       const known = about && claimTo(about, p);
@@ -969,7 +997,8 @@ export class SimpleStrategy {
         x.fromId === t.id &&
         known &&
         x.claim !== known &&
-        !explained(about, x.claim)
+        !explained(about, x.claim) &&
+        !(s.outed ?? []).some((o) => o.id === about.id)
       ) {
         add(
           W.passedOnOtherwise,
@@ -1183,6 +1212,12 @@ export class SimpleStrategy {
       score: found.reduce((n, x) => n + x.weight, 0),
       reasons: merged(found.filter((x) => x.weight > 0))
         .sort((a, b) => b.weight - a.weight)
+        .slice(0, 2)
+        .map((x) => x.text),
+      // (And up to two for t, strongest first, for the log's workings: see
+      // stances().)
+      for: merged(found.filter((x) => x.weight < 0))
+        .sort((a, b) => a.weight - b.weight)
         .slice(0, 2)
         .map((x) => x.text),
     };
@@ -2215,7 +2250,7 @@ export class SimpleStrategy {
           note = "a teammate";
         }
 
-        return { id: x.id, x, score: ev.score, reasons: ev.reasons, stance, note };
+        return { id: x.id, x, score: ev.score, reasons: ev.reasons, for: ev.for, stance, note };
       });
     const known = (x) => x === twin || x === certain;
     const suspect = rows
@@ -3480,21 +3515,24 @@ export class SimpleStrategy {
       );
     }
 
-    // The Vigormortis's Minions keep their ability if it kills them.
+    // The Vigormortis's Minions keep their ability if it kills them: those
+    // it knows (see vigorKnows()).
     const level =
       p.role === "vigormortis"
         ? (x) =>
-            team(x.role) === "minion"
+            vigorKnows(s, p, x)
               ? VIGORMORTIS_MINION_PRIORITY
               : this.priorityLevel(s, x, p)
         : undefined;
 
     // Nobody who came back to life tonight (they can't die again), nor
-    // their Lleech's host (it would die too: see spares()); and neither twin
-    // (while both live: see twinSafe()), unless there's nobody else good to
-    // kill, not even you (below).
+    // their Lleech's host (it would die too: see spares()), nor ever the
+    // Evil Twin (see evilTwin()); and neither twin (while both live: see
+    // twinSafe()), unless there's nobody else good to kill, not even you
+    // (below).
     const open = this.others(s, p).filter(
-      (x) => !exclude.includes(x) && !s.revived?.includes(x.id) && !spares(s, p, x),
+      (x) =>
+        !exclude.includes(x) && !s.revived?.includes(x.id) && !spares(s, p, x) && !evilTwin(s, x),
     );
     let pool = open.filter((x) => !twinSafe(s, x));
     // Left with nobody it can kill but its own team (and a Lleech's host),
@@ -3586,15 +3624,19 @@ export class SimpleStrategy {
   levelSource(s, x, p) {
     const claim = claimHeard(x, p);
 
-    if (p.role === "vigormortis" && team(x.role) === "minion") {
-      return "a Minion it kills keeps their ability";
+    if (p.role === "vigormortis" && vigorKnows(s, p, x)) {
+      return blind(p, x)
+        ? "they showed they're a Minion in public, and a Minion it kills keeps their ability"
+        : "a Minion it kills keeps their ability";
     }
 
     if (fooledBy(p, x)) {
       return "it thinks they're on its team (the Magician)";
     }
 
-    if (x.alignment === "evil") {
+    // (Kept apart by the Poppy Grower, a teammate is just another player:
+    // see priorityLevel().)
+    if (x.alignment === "evil" && !blind(p, x)) {
       return `their teammate, the ${name(x.role)}${
         claim && claim !== x.role ? `, publicly the ${name(claim)}` : ""
       }`;

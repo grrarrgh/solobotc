@@ -1,3 +1,4 @@
+import { acts } from "../../abilities.js";
 import { name, PSYCHOPATH_KILL_CHANCE, ROSHAMBO } from "../../data.js";
 import { isDemon, works, minionAbility, minionLabel } from "../../storyteller.js";
 import { pick } from "../../util.js";
@@ -10,12 +11,14 @@ export const psychopath = {
   // At dawn, before nominations, an NPC Psychopath may choose a player in
   // public: they die. Until they've done it once, at PSYCHOPATH_KILL_CHANCE
   // a day; after that (they're known), every day. It shows they're evil
-  // (see engine outed()), even if it fails.
+  // (see engine outed()), even if it fails. (Dead, as a Minion the
+  // Vigormortis killed, they keep the ability, so they go on choosing: see
+  // acts().)
   psychopathKills() {
     const s = this.s;
 
     for (const p of s.players.filter(
-      (x) => !x.human && x.alive && minionAbility(x) === "psychopath",
+      (x) => !x.human && acts(x) && minionAbility(x) === "psychopath",
     )) {
       if (s.winner) {
         return;
@@ -87,7 +90,9 @@ export const psychopath = {
 
     this.audit(
       "psychopath",
-      `${p.label} (${minionLabel(p)}) publicly chose ${t.label}${effective ? "" : ", but it fails (drunk or poisoned)"}.`,
+      `${p.label} (${minionLabel(p)}) publicly chose ${t.label}${effective ? "" : ", but it fails (drunk or poisoned)"}${
+        p.alive ? "" : " (dead: the Vigormortis let them keep their ability)"
+      }.`,
       { actorId: p.id, targetId: t.id, effective },
     );
 

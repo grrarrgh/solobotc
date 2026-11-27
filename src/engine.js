@@ -44,6 +44,7 @@ import {
   SimpleStrategy,
   isTwin,
   twinSafe,
+  evilTwin,
   heard,
   speak,
   abilityUsed,
@@ -1030,7 +1031,8 @@ export class Engine {
       foiled = true;
       protector = guard.by;
     } else if (t.role === "mayor" && works(t)) {
-      // (Never onto the human, the Demon or either twin. Legion's kill was
+      // (Never onto the human, the Demon, either twin, or ever the Evil Twin
+      // (see evilTwin()). Legion's kill was
       // steered to a good player or a Legion, for a close finish: see
       // legionWant(). The bounce lands on the same kind, when it can.)
       const anyone = s.players.filter(
@@ -1039,7 +1041,8 @@ export class Engine {
           !x.human &&
           x.id !== t.id &&
           x.id !== d.id &&
-          !twinSafe(s, x),
+          !twinSafe(s, x) &&
+          !evilTwin(s, x),
       );
       const same = anyone.filter((x) => (x.role === "legion") === (t.role === "legion"));
       const bounce = d.role === "legion" && same.length ? same : anyone;
@@ -1373,6 +1376,15 @@ export class Engine {
 
     // How they decided who they trust and suspect (log only).
     const rows = p.workings ?? [];
+    // (The reasons on the side the score leans to first, then the strongest
+    // on the other: see strategy evidence().)
+    const reasons = (r) => {
+      const trust = r.score < 0;
+      const [main, other] = trust ? [r.for ?? [], r.reasons] : [r.reasons, r.for ?? []];
+      const rest = other.length ? `${trust ? "against" : "for"} them: ${other.join("; ")}` : "";
+
+      return [...main, rest].filter(Boolean).join("; ");
+    };
 
     if (rows.length) {
       this.audit(
@@ -1382,9 +1394,7 @@ export class Engine {
             (r) =>
               `${r.x.label}: ${Math.round(r.score * 10) / 10}${
                 r.stance ? `, ${r.stance === "trust" ? "trusted" : "suspected"}` : ""
-              }${r.note ? ` (${r.note})` : ""}${
-                r.reasons.length ? ` — ${r.reasons.join("; ")}` : ""
-              }`,
+              }${r.note ? ` (${r.note})` : ""}${reasons(r) ? ` — ${reasons(r)}` : ""}`,
           )
           .join("\n")}`,
         { target: id },
@@ -2060,6 +2070,10 @@ export class Engine {
       sideOf(n) === "evil" &&
       !n.cameClean &&
       !isTwin(s, n) &&
+      // (Nor one who has shown they're evil in public, a Psychopath's kill
+      // or a Goblin claim: no good character could have done it. See
+      // outed().)
+      !(s.outed ?? []).some((o) => o.id === n.id) &&
       // (Nor an Atheist claim, a trap they keep up: see setup.js.)
       n.claim !== "atheist" &&
       DEMON_KILL_PRIORITY[n.claim] !== "high" &&

@@ -1,18 +1,24 @@
 import { name } from "../../data.js";
 import { isDemon, steer, steerWhy } from "../../storyteller.js";
+import { evilTwin } from "../../strategy.js";
 import { sample } from "../../util.js";
 
 // The Boomdandy, mixed into Engine.prototype (see characters/index.js),
 // so `this` is the Engine.
 export const boomdandy = {
   // The Boomdandy p was executed with their ability: all but 3 players die.
-  // The Storyteller keeps you (if alive), the Demon and, to make up 3, the
+  // The Storyteller keeps you (if alive), the Demon, the Evil Twin (it never
+  // chooses them to die: see strategy evilTwin()) and, to make up 3, the
   // players whose survival helps the team it's helping (see steer()). Then
   // the countdown waits for you to point (s.boom; see boomPoint()).
   boom(p) {
     const s = this.s;
     const alive = this.alive();
-    const keep = [alive.find((x) => x.human), alive.find(isDemon)].filter(Boolean);
+    const keep = [
+      alive.find((x) => x.human),
+      alive.find(isDemon),
+      alive.find((x) => evilTwin(s, x)),
+    ].filter(Boolean);
     const rest = alive.filter((x) => !keep.includes(x));
     const helps = (x) => x.alignment;
 

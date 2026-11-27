@@ -6666,7 +6666,7 @@ test("a Philosopher who gains the Cannibal ability eats executees: a first-night
     s.audit.some(
       (x) =>
         x.type === "cannibal" &&
-        /\(Philosopher with the Cannibal ability\) has .* ability: Chef\./.test(x.text),
+        /^You \(Philosopher with the Cannibal ability\) have .* ability: Chef\./.test(x.text),
     ),
   );
   assert.ok(s.privateLog.some((x) => /You now have the ability of/.test(x)));
@@ -17101,5 +17101,281 @@ test("an evil Engineer always makes evil's most threatening choice: only good on
     assert.ok(!/at random, the other one/.test(c.why), c.why);
     assert.equal(c.kind, "demon");
     assert.deepEqual(c.roles, ["alhadikhia"]);
+  }
+});
+
+test("kept apart by the Poppy Grower, the Vigormortis doesn't go after a Minion it doesn't know; one who showed they're evil in public, it does", () => {
+  const s = base("vigor-poppy", sv);
+  const strat = new SimpleStrategy();
+  const [, , , baron, demon] = s.players;
+
+  role(demon, "vigormortis", "evil");
+  s.r = () => 0; // the "high" priority's chance fires
+  demon.poppyBlind = true;
+  baron.poppyBlind = true;
+
+  const t = strat.demon(s, demon);
+
+  assert.notEqual(t, baron);
+  assert.ok(!/a Minion it kills/.test(demon.killWhy[t.id]), demon.killWhy[t.id]);
+
+  // (A Psychopath's kill, say: now it knows.)
+  s.outed = [{ id: baron.id, day: 1, why: "they chose Player 2 to die in public, as the Psychopath" }];
+  assert.equal(strat.demon(s, demon), baron);
+  assert.match(demon.killWhy[baron.id], /they showed they're a Minion in public, and a Minion it kills keeps their ability/);
+});
+
+test("a Psychopath who has killed in public never fakes coming clean when nominated, as any other evil NPC may", () => {
+  const { s, e, p } = minionDay("psychopath-clean", "psychopath");
+  const psycho = p[3];
+
+  e.strat.psychopath = () => p[1];
+  s.r = () => 0; // (always kills; always fakes coming clean, if they may)
+  e.psychopathKills();
+  e.nominationReveals(psycho);
+
+  assert.equal(psycho.claim, "psychopath");
+  assert.ok(!psycho.cameClean);
+  assert.ok(!s.audit.some((x) => x.type === "come_clean"));
+
+  // (One who hasn't killed may.)
+  const o = minionDay("psychopath-clean-2", "psychopath");
+
+  o.p[3].claim = "butler";
+  o.s.r = () => 0;
+  o.e.nominationReveals(o.p[3]);
+  assert.ok(o.p[3].cameClean?.fake);
+});
+
+test("a player who passed on a claim truly isn't suspected for it once its claimant has shown they're evil in public", () => {
+  const s = base("passed-outed");
+  const strat = new SimpleStrategy();
+  const [, chef, butler, baron] = s.players;
+  const said = new RegExp(`they say ${baron.label} claimed the Empath`);
+
+  // (The Baron told the Butler they're the Empath, then killed in public as
+  // the Psychopath.)
+  baron.claim = "psychopath";
+  baron.claimKnown = true;
+  baron.publicClaim = "psychopath";
+  chef.secondHand = { [baron.id]: { claim: "empath", fromId: butler.id, day: 1, at: 0 } };
+  assert.ok(strat.evidence(s, chef, butler).reasons.some((x) => said.test(x)));
+
+  s.outed = [{ id: baron.id, day: 1, why: "they chose Player 1 to die in public, as the Psychopath" }];
+  assert.ok(!strat.evidence(s, chef, butler).reasons.some((x) => said.test(x)));
+});
+
+test("kept apart by the Poppy Grower, Minions don't all claim the script's first-night information role (on The Midnight Oasis, the Noble)", () => {
+  let minions = 0;
+  let nobles = 0;
+
+  for (let i = 0; i < 300 && minions < 120; i++) {
+    const s = createState(mo, 12, `poppy-claims-${i}`);
+
+    if (!s.players.some((x) => x.role === "poppygrower")) {
+      continue;
+    }
+
+    for (const x of s.players.filter((y) => team(y.role) === "minion")) {
+      minions++;
+      nobles += x.claim === "noble" ? 1 : 0;
+    }
+  }
+
+  assert.ok(minions >= 40, `${minions} Minions`);
+  assert.ok(nobles < minions * 0.3, `${nobles} of ${minions} claim the Noble`);
+});
+
+test("an NPC's workings in log.txt say why they trust a player, as well as what counts against them", () => {
+  const s = base("workings-trust");
+  const e = new Engine(s);
+  const [, chef, butler] = s.players;
+
+  s.marks = { [butler.id]: "good" };
+  e.ask(chef.id);
+
+  const w = s.audit.findLast((x) => x.type === "workings").text;
+
+  assert.ok(w.includes(`${butler.label}: -1.5, trusted — you think they're good`), w);
+});
+
+test("in log.txt, what a player says in public in the morning is marked as seen; the Storyteller's side of it isn't", () => {
+  const s = base("seen-public");
+  const e = new Engine(s);
+  const [, chef, butler, baron] = s.players;
+
+  e.audit("engineer", `${chef.label}: "I'm the Engineer: last night I made the Demon a Vigormortis."`);
+  e.audit("engineer", `${chef.label} (Engineer) made the Demon a Vigormortis: nothing changes.`);
+  e.audit("professor", `${butler.label} says: "As the Professor I chose ${baron.label}, and they didn't come back."`);
+  e.audit("professor", `${butler.label} (Professor) chose ${baron.label}; no effect.`);
+  e.audit("claim", `${baron.label} says they woke up as the Chef; they were the Butler.`);
+  e.audit("claim", `${baron.label} tells ${chef.label}: "Yesterday the Cerenovus made me mad as the Chef, I am actually the Butler."`);
+  e.audit("claim", `${baron.label} tells you, ${chef.label}: "Yesterday the Cerenovus made me mad as the Chef, I am actually the Butler."`);
+
+  const log = e.debugLog();
+  const marks = (re) => log.split("\n").filter((x) => re.test(x)).map((x) => x[0]);
+
+  assert.deepEqual(marks(/\[engineer\]/), ["▶", " "]);
+  assert.deepEqual(marks(/\[professor\]/), ["▶", " "]);
+  assert.deepEqual(marks(/\[claim\]/), ["▶", " ", "▶"]);
+});
+
+test("when an NPC Engineer makes the Al-Hadikhia another Demon, log.txt says its choice at dusk is never made", () => {
+  const { s, e, demon } = engineerNight("eng-ah-lapse", 3);
+
+  role(demon, "alhadikhia", "evil");
+  s.alhadikhia = { night: 3, demonId: demon.id, ids: [s.players[1].id, s.players[2].id], human: null };
+  e.strat.engineer = () => ({ kind: "demon", roles: ["vigormortis"] });
+  e.engineers();
+
+  assert.equal(demon.role, "vigormortis");
+  assert.ok(
+    s.audit
+      .findLast((x) => x.type === "engineer")
+      .text.includes(
+        `is now the Vigormortis, and learns it; its choice at dusk (${s.players[1].label}, ${s.players[2].label}) is never made`,
+      ),
+  );
+});
+
+test("the Vigormortis never kills its Goblin while it has anyone else to kill: a dead Goblin's claim can't win", () => {
+  for (let i = 0; i < 40; i++) {
+    const s = base(`vigor-goblin-${i}`, sv);
+    const strat = new SimpleStrategy();
+    const [, , , goblin, demon] = s.players;
+
+    role(goblin, "goblin", "evil");
+    role(demon, "vigormortis", "evil");
+    s.r = i ? rng(`vigor-goblin-${i}`) : () => 0;
+    assert.notEqual(strat.demon(s, demon), goblin, `${i}`);
+
+    // (Nor kept apart by the Poppy Grower, once the Goblin has claimed it in
+    // public.)
+    demon.poppyBlind = true;
+    goblin.poppyBlind = true;
+    s.outed = [{ id: goblin.id, day: 1, why: "they claimed the Goblin in public" }];
+    goblin.claim = "goblin";
+    goblin.claimKnown = true;
+    goblin.publicClaim = "goblin";
+    assert.notEqual(strat.demon(s, demon), goblin, `${i}, outed`);
+  }
+
+  // (Nor the other Minions whose ability does nothing once dead: the
+  // Boomdandy, the Fearmonger, the Scarlet Woman. See VIGORMORTIS_SPARES.)
+  for (const m of ["boomdandy", "fearmonger", "scarletwoman"]) {
+    for (let i = 0; i < 20; i++) {
+      const s = base(`vigor-${m}-${i}`, sv);
+      const [, , , minion, demon] = s.players;
+
+      role(minion, m, "evil");
+      role(demon, "vigormortis", "evil");
+      s.r = i ? rng(`vigor-${m}-${i}`) : () => 0;
+      assert.notEqual(new SimpleStrategy().demon(s, demon), minion, `${m} ${i}`);
+    }
+  }
+
+  // (Any other Minion it knows, it goes after: see VIGORMORTIS_MINION_PRIORITY.)
+  const s = base("vigor-goblin-baron", sv);
+  const [, , , baron, demon] = s.players;
+
+  role(demon, "vigormortis", "evil");
+  s.r = () => 0;
+  assert.equal(new SimpleStrategy().demon(s, demon), baron);
+});
+
+test("a Psychopath the Vigormortis killed keeps their ability: dead, they go on choosing a player in public each day, until the Vigormortis dies", () => {
+  const { s, e, p } = minionDay("psychopath-vigor", "psychopath");
+  const psycho = p[3];
+
+  role(p[4], "vigormortis", "evil");
+  psycho.alive = false;
+  psycho.vigor = true;
+  e.strat.psychopath = () => p[1];
+  s.r = () => 0;
+  e.psychopathKills();
+
+  assert.equal(p[1].alive, false);
+  assert.equal(p[1].death, "psychopath");
+  assert.equal(
+    s.audit.findLast((x) => x.type === "psychopath").text,
+    `${psycho.label} (Psychopath) publicly chose ${p[1].label} (dead: the Vigormortis let them keep their ability).`,
+  );
+
+  // (The Vigormortis dies: they lose it.)
+  e.vigormortisDeath(Object.assign(p[4], { alive: false }));
+  assert.equal(psycho.vigor, false);
+  s.day = 2;
+  e.strat.psychopath = () => p[2];
+  e.psychopathKills();
+  assert.equal(p[2].alive, true);
+});
+
+test("Minions the Vigormortis killed keep their abilities: a dead Wizard may still wish, a dead Godfather the Engineer makes still learns the Outsiders; but a dead Evil Twin no longer stops good winning", () => {
+  const w = minionDay("wizard-vigor", "wizard");
+
+  role(w.p[4], "vigormortis", "evil");
+  w.p[3].alive = false;
+  w.p[3].vigor = true;
+  w.s.r = () => 0;
+  w.e.npcWishes();
+  assert.ok(w.p[3].wished);
+
+  const g = minionDay("godfather-vigor", "godfather");
+
+  role(g.p[4], "vigormortis", "evil");
+  g.p[3].alive = false;
+  g.p[3].vigor = true;
+  g.s.night = 3;
+  g.p[3].gainedNight = 3;
+  g.e.godfatherFirstNight();
+  assert.deepEqual(g.p[3].knownOutsiders, ["butler"]);
+
+  const { s, evil } = twinsState("twins-vigor");
+  const e = new Engine(s);
+
+  assert.equal(e.twinsBlockGood(), true);
+  evil.alive = false;
+  evil.vigor = true;
+  assert.equal(e.twinsBlockGood(), false);
+});
+
+test("the Evil Twin is never killed by the Demon, nor chosen to die by the Storyteller, even once the good twin is dead", () => {
+  for (let i = 0; i < 30; i++) {
+    const { s, good, evil } = twinsState(`twin-spared-${i}`);
+    const e = new Engine(s);
+    const strat = new SimpleStrategy();
+    const [, , butler, , demon] = s.players;
+
+    s.r = rng(`twin-spared-${i}`);
+    good.alive = false;
+
+    // The Demon, any Demon: here the Vigormortis, keen on its Minions.
+    for (const d of ["imp", "vigormortis"]) {
+      role(demon, d, "evil");
+      assert.notEqual(strat.demon(s, demon), evil, `${i} ${d}`);
+    }
+
+    // A death the Storyteller picks: the Gossip's, the Pit-Hag's.
+    s.gossip = [{ day: 1, byId: butler.id, effective: true, truth: true }];
+    role(butler, "gossip", "good");
+    s.night = 2;
+    e.gossipDeaths();
+    assert.ok(evil.alive, `${i} gossip`);
+    s.arbitraryNight = 2;
+    e.arbitraryDeath();
+    assert.ok(evil.alive, `${i} pit-hag`);
+  }
+
+  // The Boomdandy's "all but 3 die": the Storyteller keeps you, the Demon
+  // and the Evil Twin, so the good twin dies.
+  for (let i = 0; i < 20; i++) {
+    const { s, good, evil } = twinsState(`twin-spared-boom-${i}`);
+    const boomdandy = s.players[2];
+
+    role(boomdandy, "boomdandy", "evil");
+    boomdandy.alive = false;
+    s.r = rng(`twin-spared-boom-${i}`);
+    new Engine(s).boom(boomdandy);
+    assert.ok(evil.alive && !good.alive, `${i}`);
   }
 });

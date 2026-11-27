@@ -6,6 +6,7 @@ import {
   WIZARD_SECOND_MIN_ALIVE,
 } from "../../data.js";
 import { isDemon, works, minionAbility, minionLabel } from "../../storyteller.js";
+import { acts } from "../../abilities.js";
 import { pick, sample } from "../../util.js";
 
 // The wishes a Wizard can make (kept simple): what they say, and whether it
@@ -86,12 +87,14 @@ function declined(s, p, kind, t) {
 export const wizard = {
   // At dawn, an NPC Wizard (or Alchemist-Wizard) who hasn't yet may make
   // their wish, at WIZARD_WISH_CHANCE a day: an evil one from Day 1, a good
-  // one from Day 2 (see strategy wish()).
+  // one from Day 2 (see strategy wish()). (Dead, as a Minion the
+  // Vigormortis killed, they keep the ability, so may still wish: see
+  // acts().)
   npcWishes() {
     const s = this.s;
 
     for (const p of s.players.filter(
-      (x) => !x.human && x.alive && minionAbility(x) === "wizard" && !x.wished,
+      (x) => !x.human && acts(x) && minionAbility(x) === "wizard" && !x.wished,
     )) {
       if (s.winner || s.day < (p.alignment === "good" ? 2 : 1) || s.r() >= WIZARD_WISH_CHANCE) {
         continue;

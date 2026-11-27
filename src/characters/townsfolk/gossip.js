@@ -11,7 +11,7 @@ import {
 } from "../../storyteller.js";
 import { artistTruth } from "./artist.js";
 import { madeUpMemories } from "../../bluff.js";
-import { heard, untwinned } from "../../strategy.js";
+import { heard, untwinned, twinSpared } from "../../strategy.js";
 import { pick, Whose, byId } from "../../util.js";
 
 // The Gossip, mixed into Engine.prototype (see characters/index.js),
@@ -34,10 +34,14 @@ export const gossip = {
         continue;
       }
 
-      // (Any living NPC but the Demon.)
-      const pool = untwinned(
+      // (Any living NPC but the Demon, and never the Evil Twin: see
+      // evilTwin().)
+      const pool = twinSpared(
         s,
-        s.players.filter((x) => x.alive && !x.human && !isDemon(x)),
+        untwinned(
+          s,
+          s.players.filter((x) => x.alive && !x.human && !isDemon(x)),
+        ),
       );
       const t = pick(steer(s, pool, killHelps, "who dies for the Gossip"), s.r);
 

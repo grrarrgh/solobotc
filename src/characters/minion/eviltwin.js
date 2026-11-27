@@ -23,8 +23,10 @@ export const eviltwin = {
     const evil = t && this.player(t.evilId);
     const good = t && this.player(t.goodId);
 
+    // (Both must live: a dead Evil Twin the Vigormortis keeps going has the
+    // rest of their ability, but this needs them alive. See acts().)
     return Boolean(
-      evil?.role === "eviltwin" && works(evil) && good?.alive,
+      evil?.role === "eviltwin" && evil.alive && works(evil) && good?.alive,
     );
   },
 

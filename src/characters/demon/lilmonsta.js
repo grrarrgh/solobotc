@@ -8,7 +8,7 @@ import {
   steerWhy,
   killHelps,
 } from "../../storyteller.js";
-import { untwinned } from "../../strategy.js";
+import { untwinned, twinSpared } from "../../strategy.js";
 import { pick } from "../../util.js";
 
 // Lil' Monsta, mixed into Engine.prototype (see characters/index.js), so
@@ -159,9 +159,10 @@ export const lilmonsta = {
   // the Monk, Soldier and the like still stop it (see engine attack()).
   lilMonstaKill(d) {
     const s = this.s;
+    // (Never the Evil Twin: see evilTwin().)
     const pool = untwinned(
       s,
-      s.players.filter(
+      twinSpared(s, s.players).filter(
         (x) =>
           x.alive &&
           !x.human &&

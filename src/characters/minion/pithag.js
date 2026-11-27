@@ -7,7 +7,7 @@ import {
   killHelps,
   who,
 } from "../../storyteller.js";
-import { untwinned } from "../../strategy.js";
+import { untwinned, twinSpared } from "../../strategy.js";
 import { pick } from "../../util.js";
 import { acts } from "../../abilities.js";
 
@@ -129,9 +129,13 @@ export const pithag = {
       return false;
     }
 
-    const pool = untwinned(
+    // (Never the Evil Twin: see evilTwin().)
+    const pool = twinSpared(
       s,
-      s.players.filter((x) => x.alive && !x.human && !isDemon(x)),
+      untwinned(
+        s,
+        s.players.filter((x) => x.alive && !x.human && !isDemon(x)),
+      ),
     );
     const none = s.r() < PITHAG_NO_DEATH_CHANCE;
     let t = none

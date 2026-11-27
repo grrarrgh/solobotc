@@ -159,12 +159,12 @@ export const cannibal = {
         "cannibal",
         `${c.label} (${
           c.role === "cannibal" ? "Cannibal" : `${name(c.role)} with the Cannibal ability`
-        }) has ${whose(dead)} ability: ${name(c.gained)}${
+        }) ${c.human ? "have" : "has"} ${whose(dead)} ability: ${name(c.gained)}${
           c.alchemist ? ` (the ${name(c.alchemist)} ability)` : ""
         }${
           evil ? ", poisoned until a good player dies by execution" : ""
-        }${butler ? " (and learns it: the Cannibal and Butler jinx)" : ""}${
-          fresh ? "; they may use it again, though they used it before" : ""
+        }${butler ? ` (and ${c.human ? "learn" : "learns"} it: the Cannibal and Butler jinx)` : ""}${
+          fresh ? `; ${c.human ? "you" : "they"} may use it again, though ${c.human ? "you" : "they"} used it before` : ""
         }.`,
         { playerId: c.id, fromId: dead.id, role: c.gained, poisoned: evil, fresh },
       );

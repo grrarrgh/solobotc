@@ -703,6 +703,16 @@ export const DEMON_STAR_PASS_CHANCE = 0.75;
 // keeps their ability (and poisons a Townsfolk neighbour), so it's keen to.
 export const VIGORMORTIS_MINION_PRIORITY = "high";
 
+// The Minions whose ability does nothing once they're dead, so the
+// Vigormortis gains nothing by killing them and avoids it, as any Demon
+// avoids killing its Minions: the Goblin, who must claim it when nominated
+// and be executed alive (see goblin.js); the Boomdandy, who must be
+// executed too; the Fearmonger, whose choice only counts if they nominate,
+// which the dead can't; and the Scarlet Woman, whose kept ability ends with
+// the Vigormortis, before she could become the Demon (see
+// vigormortisDeath(), engine successor()).
+export const VIGORMORTIS_SPARES = ["goblin", "boomdandy", "fearmonger", "scarletwoman"];
+
 
 // ── Character abilities ──────────────────────────────────────
 

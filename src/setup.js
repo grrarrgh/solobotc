@@ -622,10 +622,14 @@ export function createState(
     // so their Night 1 "information" can back up the Demon's claim.
     // Teammates avoid claiming the same character when they can.
     // (Not the Alchemist: what they learn names nobody, so backs up nobody.)
+    // (Kept apart by the Poppy Grower, a Minion has no Demon's claim to back
+    // up, and can't steer clear of a teammate's: any Townsfolk, or on a
+    // script with one first-night information role, every Minion would
+    // claim it.)
     const firstNight = (x) => FIRST_NIGHT_INFO.includes(x) && x !== "alchemist";
     const free = options.filter((x) => !taken.has(x));
     const preferred = free.filter((x) =>
-      team(p.role) === "demon" ? !firstNight(x) : firstNight(x),
+      team(p.role) === "demon" ? !firstNight(x) : !poppy && firstNight(x),
     );
 
     // With the Damsel dealt, a Minion who knows the bluffs takes the
@@ -880,7 +884,7 @@ export function createState(
     : null;
 
   const s = {
-    version: "2.21.0",
+    version: "2.21.1",
     script,
     seats,
     seed: String(seed),

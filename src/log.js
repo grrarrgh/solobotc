@@ -269,6 +269,18 @@ function seen(e) {
     // (The Minions giving up on the Damsel is the Storyteller's note.)
     case "damsel":
       return !/^The (Minions stop guessing|Storyteller notes nobody can guess)/.test(e.text);
+    // What a player says in public in the morning (the rest is the
+    // Storyteller's: their choices and what came of them).
+    case "engineer":
+      return /: "I'm the /.test(e.text);
+    case "professor":
+    case "moonchild":
+    case "gambler":
+      return / says: "/.test(e.text);
+    // A changed claim, said in public; or explained in private, to those it
+    // was told (see abilities.js explainMadness()).
+    case "claim":
+      return !/^[^:"]* tells /.test(e.text) || /^[^:"]* tells [^:"]*\byou\b/.test(e.text);
     default:
       return PUBLIC.has(e.type);
   }

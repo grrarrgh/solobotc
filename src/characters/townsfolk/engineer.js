@@ -173,7 +173,14 @@ export const engineer = {
       s.mezepheles = { night: Math.max(s.night, 2), used: false };
     }
 
-    return `${x.label} (${name(was)}) is now the ${name(role)}, and learns it`;
+    // (An Al-Hadikhia's choice at dusk is never made: see alhadikhia.js.)
+    const a = s.alhadikhia;
+    const lapsed =
+      was === "alhadikhia" && a?.night === s.night && a.demonId === x.id && !a.resolved && a.ids.length
+        ? `; its choice at dusk (${a.ids.map((id) => this.player(id).label).join(", ")}) is never made`
+        : "";
+
+    return `${x.label} (${name(was)}) is now the ${name(role)}, and learns it${lapsed}`;
   },
 
   // What Demon x's old character (`was`) left behind, ended as they become
