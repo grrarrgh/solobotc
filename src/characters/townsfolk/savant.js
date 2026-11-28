@@ -178,7 +178,16 @@ function savantFacts(s, p) {
 // make it (see adviceLevel()); the false one is about anything else.
 export function savantInfo(s, p, mode) {
   const level = adviceLevel(s);
-  const facts = savantFacts(s, p);
+  const all = savantFacts(s, p);
+  // (Nothing the Savant has been told before, either way round, while
+  // there's enough else: a repeat tells them nothing new. The Outsider
+  // count, about nobody, would otherwise come up day after day.)
+  const before = p.memories.filter((m) => m.role === "savant").map((m) => m.text);
+  const fresh = all.filter(
+    (f) => !before.some((t) => t.includes(`"${f.yes}"`) || t.includes(`"${f.no}"`)),
+  );
+  const facts = fresh.length >= 2 ? fresh : all;
+  const repeats = all.length - facts.length;
   const a = pick(adviceAt(facts, level, lean(s)), s.r);
   const b = pick(
     facts.filter((f) => f !== a && !f.evil),
@@ -208,7 +217,7 @@ export function savantInfo(s, p, mode) {
     functioning: mode === "truth",
     logNote: `${adviceWhy(s, level)}; the true one is level ${a.level}${
       a.evil ? ", and helps evil" : ""
-    }`,
+    }${repeats ? `; ${repeats} statement${repeats === 1 ? "" : "s"} already made left out` : ""}`,
   };
 
   return falseNoise(s, info, !flips || flips[0] !== flips[1]);

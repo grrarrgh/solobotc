@@ -94,7 +94,7 @@ export const slayer = {
       }
 
       p.shotUsed = true;
-      this.claimPublicly(p);
+      this.claimInPublic(p, "slayer");
 
       s.publicLog.push(
         `Day ${s.day} — ${p.label} claims Slayer and shoots ${t.label}.`,

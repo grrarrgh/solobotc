@@ -712,11 +712,6 @@ export class SimpleStrategy {
     return pick(good, s.r);
   }
 
-  // A good NPC's suspect in `pool`: anyone they know is lying; else the
-  // player with the most evidence
-  // against them, if it's at least EVIDENCE_TO_SUSPECT (keeping their
-  // current suspect on a tie), else their current hunch, else anyone they
-  // don't trust.
   // The player in `pool` good NPC p strongly suspects (see
   // STRONG_EVIDENCE), or one they know is lying; null if none. What a good
   // player acting out a character without its ability (a cover story, a
@@ -731,6 +726,12 @@ export class SimpleStrategy {
       : null;
   }
 
+  // A good NPC's suspect in `pool`: anyone they know is lying; else the
+  // player with the most evidence against them, if it's at least
+  // EVIDENCE_TO_SUSPECT (keeping their current suspect on a tie); else
+  // their current hunch, else anyone, but never one their own information
+  // vouches for, nor one the evidence says to trust (TRUST_EVIDENCE: your
+  // Good mark, a confirmed player...), while anyone else is left.
   reasoned(s, p, pool) {
     // Someone they know is lying (a Gambler who died guessing them).
     const certain = pool.find((x) => x.id === p.certainSuspect);
@@ -746,10 +747,13 @@ export class SimpleStrategy {
       options.map((x) => [x, this.evidence(s, p, x).score]),
     );
     const best = Math.max(0, ...scores.values());
+    const untrusted = options.filter((x) => scores.get(x) > TRUST_EVIDENCE);
     const top =
       best >= EVIDENCE_TO_SUSPECT
         ? options.filter((x) => scores.get(x) === best)
-        : options;
+        : untrusted.length
+          ? untrusted
+          : options;
 
     return top.find((x) => x.id === p.suspicion?.targetId) ?? pick(top, s.r);
   }
@@ -2553,6 +2557,25 @@ export class SimpleStrategy {
     return Boolean(why);
   }
 
+  // How many evil votes for n, who claimed the Goblin today, are still to
+  // come after evil voter v's: evil voters decide last, in seat order (see
+  // engine intents()), and the Goblin always votes for themself, as does
+  // anyone on their team who votes for them (see vote()).
+  goblinVotesBehind(s, v, n) {
+    const evil = s.players.filter((x) => x.alignment === "evil");
+
+    return evil
+      .slice(evil.indexOf(v) + 1)
+      .filter(
+        (x) =>
+          (x.alive || x.ghost) &&
+          !x.human &&
+          (x === n
+            ? minionAbility(x) === "goblin"
+            : sideOf(x) === "evil" && (teammate(x, n) || Boolean(x.poppyBlind) || Boolean(x.evilTownsfolk))),
+      ).length;
+  }
+
   // Whether v votes for nominee n. `tally` is how the vote stands when v
   // decides: `yes` votes so far, the votes `needed` to mark n, and the
   // `nominator`. (Evil voters decide last, so they know how it's going.)
@@ -2576,9 +2599,12 @@ export class SimpleStrategy {
   vote(s, v, n, tally = null) {
     // A player who claimed the Goblin today: executing them could win it for
     // evil, so good players hardly ever vote, even for your pick. The evil
-    // team always votes for their own (and, kept apart by the Poppy Grower,
-    // for anyone: it might be theirs), never for one they know isn't (an
-    // Alchemist with the ability: good would win).
+    // team votes for their own (and, kept apart by the Poppy Grower, for
+    // anyone: it might be theirs), never for one they know isn't (an
+    // Alchemist with the ability: good would win); but only when the votes
+    // can carry it, theirs and the evil votes still to come (see
+    // goblinVotesBehind()): a vote that can't would only show who's on the
+    // Goblin's team. (The Goblin, who said so, always votes.)
     const goblin = (s.goblinClaims ?? []).some((x) => x.id === n.id && x.day === s.day);
 
     // (Nobody votes to execute themself, not even for your pick in the final
@@ -2605,7 +2631,25 @@ export class SimpleStrategy {
     // (The Bounty Hunter's evil Townsfolk knows a Goblin claim means a
     // Minion: they vote too.)
     if (goblin && sideOf(v) === "evil") {
-      return teammate(v, n) || Boolean(v.poppyBlind) || Boolean(v.evilTownsfolk);
+      if (!(teammate(v, n) || Boolean(v.poppyBlind) || Boolean(v.evilTownsfolk))) {
+        return false;
+      }
+
+      const behind = tally ? this.goblinVotesBehind(s, v, n) : 0;
+      const carries = !tally || tally.yes + 1 + behind >= tally.needed;
+
+      if (!carries) {
+        note(
+          s,
+          "workings",
+          `${v.label} (${name(v.role)}) doesn't vote for ${n.label}, who claimed the Goblin: ${tally.yes} vote${
+            tally.yes === 1 ? "" : "s"
+          } so far, theirs and ${behind} more evil to come can't reach the ${tally.needed} needed, and a vote would only show they're on the Goblin's team.`,
+          { playerId: v.id, targetId: n.id, vote: false },
+        );
+      }
+
+      return carries;
     }
 
     // (Never to execute their Lleech's host: see spares().)

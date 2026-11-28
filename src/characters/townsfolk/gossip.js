@@ -95,6 +95,12 @@ export const gossip = {
     const quote = `"${t.label} is ${ARTIST_QUESTIONS[q]}."`;
     const info = gossipInfo(s, t, q);
 
+    // (As the Gossip, in public: a cover story ends first. See
+    // abilities.js claimInPublic().)
+    if (!p.human) {
+      this.claimInPublic(p, "gossip");
+    }
+
     p.gossipDay = s.day;
     s.gossip.push({
       byId: p.id,
@@ -110,7 +116,6 @@ export const gossip = {
       s.privateLog.push(`Day ${s.day}: You said ${quote}`);
       s.publicLog.push(`Day ${s.day} — You say: ${quote}`);
     } else {
-      this.claimPublicly(p);
       s.publicLog.push(`Day ${s.day} — ${p.label} claims Gossip and says: ${quote}`);
     }
 

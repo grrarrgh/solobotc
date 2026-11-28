@@ -17379,3 +17379,103 @@ test("the Evil Twin is never killed by the Demon, nor chosen to die by the Story
     assert.ok(evil.alive && !good.alive, `${i}`);
   }
 });
+
+test("an NPC who uses a character's ability in public ends a cover story as another: they come clean if anyone heard it, else just drop it", () => {
+  for (const heard of [true, false]) {
+    const s = base(`slayer-decoy-${heard}`);
+    const [, slayer, butler, baron] = s.players;
+    const strat = new SimpleStrategy();
+
+    role(slayer, "slayer", "good");
+    slayer.cover = { kind: "decoy", as: "damsel", night: 1 };
+
+    if (heard) {
+      butler.toldMe = { [slayer.id]: { claim: "damsel", day: 1, at: 0 } };
+    }
+
+    strat.slay = () => baron;
+    new Engine(s, strat).npcShots();
+
+    assert.equal(slayer.cover, null);
+    assert.equal(slayer.publicClaim, "slayer");
+
+    const shot = s.publicLog.indexOf(`Day 1 — ${slayer.label} claims Slayer and shoots ${baron.label}.`);
+    const clean = s.publicLog.findIndex((x) =>
+      x.startsWith(`Day 1 — ${slayer.label} comes clean: "I said I was the Damsel to draw a Minion's guess; I'm really the Slayer.`),
+    );
+
+    assert.ok(shot >= 0);
+
+    if (heard) {
+      assert.ok(clean >= 0 && clean < shot);
+      assert.equal(slayer.cameClean.from, "damsel");
+    } else {
+      assert.equal(clean, -1);
+      assert.ok(!slayer.cameClean);
+      assert.ok(s.audit.some((x) => x.type === "cover" && /drops their cover story as the Damsel, which nobody has heard yet/.test(x.text)));
+    }
+  }
+});
+
+test("the Savant isn't told the same statement twice while there's anything else to say: not the Outsider count day after day", () => {
+  for (let i = 0; i < 20; i++) {
+    const s = createState(sv, 12, `savant-repeat-${i}`);
+    const savant = s.players[1];
+    const said = [];
+
+    role(savant, "savant", "good");
+
+    for (let day = 1; day <= 3; day++) {
+      s.day = day;
+
+      const info = savantInfo(s, savant, "truth");
+      const now = info.text.match(/"[^"]*"/g);
+
+      for (const x of now) {
+        assert.ok(!said.includes(x), `${i}, day ${day}: ${x} again`);
+      }
+
+      said.push(...now);
+      savant.memories.push(info);
+    }
+  }
+});
+
+test("a good NPC's hunch never falls on a player the evidence says to trust (your Good mark), while anyone else is left", () => {
+  for (let i = 0; i < 30; i++) {
+    const s = askedState("good");
+    const [, chef, butler, baron, imp] = s.players;
+
+    s.r = rng(`hunch-trusted-${i}`);
+    s.marks = { [butler.id]: "good", [baron.id]: "good" };
+    chef.suspicion = null;
+    assert.equal(new SimpleStrategy().reasoned(s, chef, [butler, baron, imp]), imp, `${i}`);
+  }
+});
+
+test("the evil team votes for its Goblin only when the votes can carry it: a hopeless vote would only show who's on the Goblin's team", () => {
+  const { s, p } = minionDay("goblin-vote", "goblin");
+  const strat = new SimpleStrategy();
+  const [, , , goblin, imp] = p;
+
+  s.goblinClaims = [{ id: goblin.id, day: 1 }];
+
+  // (The Goblin, before the Imp in seat order, has voted: 1 so far.)
+  assert.equal(strat.vote(s, imp, goblin, { yes: 1, needed: 3 }), false);
+  assert.match(
+    s.audit.findLast((x) => x.type === "workings").text,
+    /doesn't vote for .* who claimed the Goblin: 1 vote so far, theirs and 0 more evil to come can't reach the 3 needed/,
+  );
+  assert.equal(strat.vote(s, imp, goblin, { yes: 2, needed: 3 }), true);
+
+  // (The Goblin always votes for themself.)
+  assert.equal(strat.vote(s, goblin, goblin, { yes: 0, needed: 3 }), true);
+
+  // The Goblin after the Imp in seat order: their vote is still to come.
+  const o = minionDay("goblin-vote-2", "imp");
+
+  role(o.p[4], "goblin", "evil");
+  o.s.goblinClaims = [{ id: o.p[4].id, day: 1 }];
+  assert.equal(strat.vote(o.s, o.p[3], o.p[4], { yes: 1, needed: 3 }), true);
+  assert.equal(strat.vote(o.s, o.p[3], o.p[4], { yes: 0, needed: 3 }), false);
+});

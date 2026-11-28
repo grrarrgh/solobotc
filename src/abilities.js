@@ -24,6 +24,37 @@ export const living = (x) => x.alive || x.undead;
 // protection, coming back to life, madness, claims), mixed into
 // Engine.prototype (see engine.js), so `this` is the Engine.
 export const abilities = {
+  // NPC p uses `role`'s ability in public, as that character (a Slayer's
+  // shot, a Gossip's statement, a Juggler's guesses): a cover story as
+  // another character ends first. If anyone has heard it, they come clean
+  // in public (see engine comeClean()), so the town hears why and doesn't
+  // hold the change against them; if nobody has (a Juggler juggling the
+  // morning they took it, say), they just drop it. Then they claim `role`
+  // in public.
+  claimInPublic(p, role) {
+    const s = this.s;
+    const as = p.cover && p.cover.as !== role ? p.cover.as : null;
+
+    if (as) {
+      const heard =
+        (p.claimKnown && p.publicClaim === as) ||
+        s.players.some((x) => x.toldMe?.[p.id]?.claim === as);
+
+      if (heard) {
+        this.comeClean(p);
+      } else {
+        p.cover = null;
+        this.audit(
+          "cover",
+          `${p.label} (${name(p.role)}) drops their cover story as the ${name(as)}, which nobody has heard yet, to act in public as the ${name(role)}.`,
+          { playerId: p.id, from: as, to: role },
+        );
+      }
+    }
+
+    this.claimPublicly(p);
+  },
+
   // The nearest Townsfolk on each side of p, alive or dead: a dead one
   // doesn't pass the No Dashii's (or the Vigormortis's) poison on to the
   // next. (Outsiders, Minions and the Demon are skipped.)

@@ -82,7 +82,7 @@ export const juggler = {
       }
 
       p.juggled = true;
-      this.claimPublicly(p);
+      this.claimInPublic(p, "juggler");
       p.juggle = { night: s.day + 1, guesses };
 
       // One guess per line.
