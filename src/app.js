@@ -1072,6 +1072,13 @@ function renderSun() {
     sunPicks = [];
   }
 
+  // (Open only to nominate the Storyteller, it closes once the Sun isn't
+  // selected: a seat chosen, a nomination made. Else the next press would
+  // only close it, and selecting the Sun would take two.)
+  if (sunOpen && selectedPlayerId !== STORYTELLER && !can.some((k) => k !== "storyteller")) {
+    sunOpen = false;
+  }
+
   // (The Storyteller nominated, or asked for, with the usual Nominate and
   // Request nomination buttons, the Sun selected like a seat: the panel is
   // only for the other abilities.)
@@ -2030,6 +2037,9 @@ function draw() {
 
   const t = selectedPlayerId ? e.player(selectedPlayerId) : null;
   const talk = e.talkStatus(t?.id);
+  // (With the Sun selected: the Storyteller, to nominate or ask for, with
+  // the Atheist on the script. See atheist.js.)
+  const storyteller = selectedPlayerId === STORYTELLER;
 
   $("role").innerHTML = `You are ${roleLink(h.shown)}`;
   $("self-play").hidden = !bot;
@@ -2039,9 +2049,21 @@ function draw() {
   // under the Sun/Moon clock: see renderDial().)
   $("status").textContent = s.winner ? "Game Over!" : "";
 
-  $("selected-player").innerHTML = t ? colourPlayers(`Selected: ${t.label}`) : "";
+  $("selected-player").innerHTML = t
+    ? colourPlayers(`Selected: ${t.label}`)
+    : storyteller
+      ? `Selected: <span class="storyteller-name">☀️ The Storyteller</span>`
+      : "";
 
-  $("talk").textContent = !t
+  // (The Storyteller: what an execution does, and why you can't nominate
+  // them now, if you can't, though you could ask for it.)
+  const barred = storyteller && h.alive ? e.storytellerBarred(h) : null;
+
+  $("talk").textContent = storyteller
+    ? `If executed, the game ends. Good wins if the Atheist is in play; otherwise, evil wins.${
+        barred ? ` ${barred}` : ""
+      }`
+    : !t
     ? ""
     : s.nominationsOpen
       ? "Nominations are open: no more conversations today."
@@ -2061,10 +2083,12 @@ function draw() {
   renderPublic();
   renderMark(t);
   renderNightChoice();
-  renderDial();
+  // (The Storyteller panel first: it may close the Sun, which the dial
+  // shows. See renderSun().)
   renderSun();
+  renderDial();
 
-  $("actions").hidden = !!s.winner || !t || !!s.pending || !!s.boom || !!s.roshambo;
+  $("actions").hidden = !!s.winner || !(t || storyteller) || !!s.pending || !!s.boom || !!s.roshambo;
   $("day-controls").hidden =
     !!s.winner || !!s.pending || !!s.boom || !!s.roshambo || s.phase !== "day";
   // Your roshambo against the Psychopath you nominated (see e.roshambo()).
@@ -2114,9 +2138,7 @@ function draw() {
   $("nominate").hidden = !h.alive;
   // (You can select yourself: see selfSelectable() and engine nominee(). An
   // Alchemist-Goblin nominates themself with their own button, claiming it.)
-  // (With the Sun selected: the Storyteller, see atheist.js.)
-  const storyteller = selectedPlayerId === STORYTELLER;
-
+  // (With the Sun selected: the Storyteller, see `storyteller` above.)
   $("nominate").disabled = storyteller
     ? Boolean(e.storytellerBarred(h)) || !!voteAnim || nominating
     : blocked ||
@@ -2182,9 +2204,9 @@ function draw() {
     h.gossipDay !== s.day
   );
 
-  // With yourself selected (to nominate: see selfSelectable()), only the
-  // nomination buttons apply.
-  if (t?.human) {
+  // With yourself selected (to nominate: see selfSelectable()), or the
+  // Storyteller, only the nomination buttons apply.
+  if (t?.human || storyteller) {
     for (const id of ["mark", "slay", "psychopath-kill", "gossip-controls"]) {
       $(id).hidden = true;
     }
@@ -2625,17 +2647,26 @@ $("slay").onclick = () => {
 
 // The Sun, by day: open (or close) the Storyteller panel.
 $("phase-dial").onclick = () => {
-  if (!e || !sunAbilities().length) {
+  const can = e ? sunAbilities() : [];
+
+  if (!can.length) {
     return;
   }
 
-  sunOpen = !sunOpen;
+  // (When you can nominate the Storyteller, a press selects the Sun like a
+  // seat, unless it's selected already: then it closes. Having selected a
+  // seat since, or nominated, a single press selects the Sun again, rather
+  // than closing a panel that was still open.)
+  sunOpen = can.includes("storyteller")
+    ? !(sunOpen && selectedPlayerId === STORYTELLER)
+    : !sunOpen;
   sunPicks = [];
   // (Like selecting a seat, when you can nominate the Storyteller, or ask
   // for it: see the Nominate and Request nomination buttons.)
   selectedPlayerId = sunOpen && sunAbilities().includes("storyteller") ? STORYTELLER : null;
   talkingTo = null;
   $("day-answer").textContent = "";
+  $("answer").textContent = "";
   render();
 };
 

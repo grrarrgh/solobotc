@@ -456,7 +456,7 @@ test("the Sun/Moon clock: top left of the town square, as big as a seat, turning
 
 test("the Artist presses the Sun to ask: a question from the dropdown, about players picked on the town square, then Ask question", () => {
   assert.match(html, /id="artist-panel"[^>]*hidden[\s\S]*?Is there\s*<select id="artist-question"[\s\S]*?among <span id="artist-picks"><\/span>\?[\s\S]*?<button id="artist-ask"[^>]*>Ask question<\/button>/);
-  assert.match(app, /\$\("phase-dial"\)\.onclick = \(\) => \{[\s\S]*?sunOpen = !sunOpen;/);
+  assert.match(app, /\$\("phase-dial"\)\.onclick = \(\) => \{[\s\S]*?: !sunOpen;/);
   assert.match(app, /\["good", "a Good player"\],\s*\["evil", "an Evil player"\],\s*\["outsider", "an Outsider"\],\s*\["demon", "a Demon"\],\s*\["minion", "a Minion"\],/);
   assert.match(app, /e\.artist\(sunPicks, \$\("artist-question"\)\.value\)/);
   assert.match(app, /\$\("artist-ask"\)\.disabled = !sunPicks\.length;/);
@@ -511,6 +511,19 @@ test("with the Atheist on the script, the Sun can be nominated (or asked for) li
   assert.match(app, /\$\("sun-panel"\)\.hidden = !sunOpen \|\| !can\.some\(\(k\) => k !== "storyteller"\);/);
   assert.match(app, /selectedPlayerId = sunOpen && sunAbilities\(\)\.includes\("storyteller"\) \? STORYTELLER : null;/);
   assert.match(app, /\$\("phase-dial"\)\.classList\.toggle\("selected", selectedPlayerId === STORYTELLER && !voteAnim\);/);
+  // One press selects the Sun, even after a seat was chosen or a
+  // nomination made: it only closes when it's selected already, and open
+  // only for the nomination, it closes once something else is selected.
+  assert.match(app, /sunOpen = can\.includes\("storyteller"\)\s*\? !\(sunOpen && selectedPlayerId === STORYTELLER\)\s*: !sunOpen;/);
+  assert.match(app, /if \(sunOpen && selectedPlayerId !== STORYTELLER && !can\.some\(\(k\) => k !== "storyteller"\)\) \{\s*sunOpen = false;\s*\}/);
+  assert.match(app, /renderSun\(\);\s*renderDial\(\);/);
+  // Selected, the Storyteller gets the panel a selected player does: its
+  // name, what an execution does, and only the nomination buttons.
+  assert.match(app, /: storyteller\s*\? `Selected: <span class="storyteller-name">☀️ The Storyteller<\/span>`/);
+  assert.match(app, /\$\("talk"\)\.textContent = storyteller\s*\? `If executed, the game ends\. Good wins if the Atheist is in play; otherwise, evil wins\./);
+  assert.match(app, /\$\("actions"\)\.hidden = !!s\.winner \|\| !\(t \|\| storyteller\)/);
+  assert.match(app, /if \(t\?\.human \|\| storyteller\) \{\s*for \(const id of \["mark", "slay", "psychopath-kill", "gossip-controls"\]\)/);
+  assert.match(css, /\.storyteller-name \{\s*color: #ffd34d;/);
   assert.match(app, /aim\(hour, st \? sun : seatAngle\(result\.nominatorId\), true\);/);
   assert.match(app, /c\.classList\.toggle\("storyteller-vote", st\);/);
   assert.match(app, /angle: sun \+ \(\(\(\(seatAngle\(p\.id\) - sun\) % 360\) \+ 360\) % 360 \|\| 360\) \}\)\)\s*\.sort\(\(a, b\) => a\.angle - b\.angle\)/);

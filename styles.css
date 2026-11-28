@@ -368,6 +368,12 @@ button:disabled {
   color: #f0cf83;
 }
 
+/* The Storyteller, selected with the Sun: the gold of their vote's hands
+   (see .circle.storyteller-vote). */
+.storyteller-name {
+  color: #ffd34d;
+}
+
 .cols {
   display: grid;
   grid-template-columns: 1fr 1fr;
