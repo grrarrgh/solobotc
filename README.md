@@ -71,9 +71,12 @@ execution (💀) and go to night.
 ### Game over
 
 The **Final reveal** shows the Grimoire and a timeline of the whole game;
-**Download log.txt** saves it. Mid-game, the ☰ menu shows the game's seed
-and has a **Download log.txt** of the game so far (for a bug report: it
-gives everything away).
+**Download log.txt** saves it, and **Send log** sends the same log (with an
+optional note) to the developer's Google Drive, through a small Google Apps
+Script web app (`apps-script/send-log.gs`, which says how to set it up; the
+button only shows once `SEND_LOG_URL` in `src/app.js` is set). Mid-game, the
+☰ menu shows the game's seed and has a **Download log.txt** of the game so
+far (for a bug report: it gives everything away).
 
 ## Scripts
 
@@ -129,6 +132,7 @@ in its record in `CHARACTERS`. These include:
 | `src/app.js` | The page: town square, panels, vote animation, reveal |
 | `src/util.js` | The seeded random number generator and small helpers |
 | `src/selfplay.js` | Self-play, for testing: plays your seat for you (open the page with `?selfplay`) |
+| `apps-script/send-log.gs` | The Send log relay: a Google Apps Script web app (not part of the page) that saves sent logs in a Google Drive folder and emails a link |
 | `images/icons/`, `favicon.ico`, `site.webmanifest` | The clock tower icon: browser tabs, bookmarks, home screens |
 | `images/social.png` | The picture a shared link shows |
 | `CNAME`, `.nojekyll` | GitHub Pages: the custom domain (www.solobotc.com), and serving the files as they are |

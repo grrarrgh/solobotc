@@ -544,6 +544,27 @@
               Download log.txt
             </a>
           </div>
+          <!-- Sends the game's log to the developer, with an optional note
+               (see app.js sendLog()). Shown once the game is over, if
+               SEND_LOG_URL is set; never in self-play. -->
+          <div id="send-log" class="send-log" hidden>
+            <label for="send-log-note">
+              Send this game's log to the developer, to help improve the
+              game. It's the same as log.txt, with no personal details.
+            </label>
+            <textarea
+              id="send-log-note"
+              rows="2"
+              maxlength="2000"
+              placeholder="Anything to add? (optional)"
+            ></textarea>
+            <div class="send-log-row">
+              <button id="send-log-button" type="button">
+                <span aria-hidden="true">📨</span> Send log
+              </button>
+              <small id="send-log-status" role="status"></small>
+            </div>
+          </div>
         </section>
       </section>
     </main>

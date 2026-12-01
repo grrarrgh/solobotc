@@ -242,6 +242,7 @@ function start() {
     sunPicks = [];
     alertSeen.clear();
     alertStart.clear();
+    resetSendLog();
 
     $("setup").hidden = true;
     $("setup-info").hidden = true;
@@ -1781,6 +1782,8 @@ function reveal() {
   }
 
   updateLogLink();
+  // (Only with somewhere to send it, and never a self-play game's.)
+  $("send-log").hidden = !SEND_LOG_URL || SELF_PLAY;
 
   $("result").innerHTML = `<div class="result-banner">
     <strong>
@@ -1837,6 +1840,72 @@ function updateLogLink() {
     ),
   );
   $("menu-log").href = link.href;
+}
+
+// ── Send log ─────────────────────────────────────────────────
+
+// Where Send log sends a finished game's log: a Google Apps Script web app
+// that saves it in the developer's Google Drive (see
+// apps-script/send-log.gs, which says how to set it up). Empty: no Send log.
+const SEND_LOG_URL =
+  "https://script.google.com/macros/s/AKfycbzqedF-jk3ilhAOS3vhSsP8d-Tq8wDsREo47f0o4qKILsoTthA64-NJhqRAI1GHTmXFAQ/exec";
+// The longest note sent with a log (the textarea's maxlength too).
+const SEND_LOG_NOTE_MAX = 2000;
+
+// Whether this game's log has been sent: once a game.
+let logSent = false;
+
+// A new game's Send log: nothing sent, no note.
+function resetSendLog() {
+  logSent = false;
+  $("send-log-note").value = "";
+  $("send-log-note").disabled = false;
+  $("send-log-button").disabled = false;
+  $("send-log-status").textContent = "";
+}
+
+// Sends this game's log (what Download log.txt saves) and your note. As
+// plain text, so the browser sends it straight away: a JSON content type
+// would first ask the web app's permission (a CORS preflight), which Apps
+// Script doesn't answer.
+async function sendLog() {
+  if (logSent || !SEND_LOG_URL || !s?.winner) {
+    return;
+  }
+
+  const status = $("send-log-status");
+
+  $("send-log-button").disabled = true;
+  $("send-log-note").disabled = true;
+  status.textContent = "Sending…";
+
+  try {
+    const res = await fetch(SEND_LOG_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        script: s.script.meta.name,
+        seed: s.seed,
+        seats: s.seats,
+        version: s.version,
+        winner: s.winner,
+        note: $("send-log-note").value.trim().slice(0, SEND_LOG_NOTE_MAX),
+        log: e.debugLog(),
+      }),
+    });
+    const answer = await res.json();
+
+    if (!answer.ok) {
+      throw Error(answer.error ?? "It wasn't saved.");
+    }
+
+    logSent = true;
+    status.textContent = "Sent. Thank you!";
+  } catch (err) {
+    $("send-log-button").disabled = false;
+    $("send-log-note").disabled = false;
+    status.textContent = `Couldn't send it (${err.message}). Try again, or use Download log.txt.`;
+  }
 }
 
 // ── Performance timing (PERF_LOGGING in data.js) ────────────
@@ -2464,6 +2533,7 @@ document.addEventListener("click", (ev) => {
 
 $("reset").onclick = resetGame;
 $("start").onclick = start;
+$("send-log-button").onclick = sendLog;
 
 $("ask").onclick = () => {
   try {

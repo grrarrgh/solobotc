@@ -2,6 +2,30 @@
 
 Newest first. Each release is headed with its version, the one log.txt's `Version:` line shows (from `version` in `src/setup.js` and `package.json`): a release with new features or improvements raises the middle number (2.5.0), one with only bug fixes or superficial changes the last (2.5.1). An entry without one shipped as the version below it; versions before 2.4.0 weren't recorded here.
 
+## v2.22.0 — New Features: Send log, one press to send a finished game's log to the developer
+
+- **A Send log button under Download log.txt** once a game is over. It sends the same log as log.txt, with an optional note ("Anything to add?", up to 2,000 characters), and says whether it got there: "Sent. Thank you!", or why not, with Download log.txt to fall back on. It sends once a game, and never in self-play.
+- **Why it needs a relay.** The page is static, on GitHub Pages, so it can't keep a secret:
+  - a GitHub token in it would be public;
+  - Report a bug's pre-filled GitHub issue can't hold a whole log, since GitHub turns away links over about 8 KB, and a finished game's log is about 48 KB on average (up to about 110 KB for 15 seats).
+
+  So the log goes to a small Google Apps Script web app, `apps-script/send-log.gs`. It runs in the developer's Google account and saves each log as a .txt file in a Drive folder ("2026-12-01 1432 Trouble Brewing, seed abc, good wins.txt", with the note at the top), then emails a link to it. Players need no account.
+- **What the relay takes.** Nothing in it is secret, and anyone sending to it can only make it do that:
+  - only a log, known by log.txt's first line;
+  - up to 1,000,000 characters;
+  - at most 60 logs an hour.
+
+  The email goes to a script setting (`NOTIFY_EMAIL`) or the account it runs in, so no address is in the code. The page sends the log as plain text: Apps Script can't answer the permission check (a CORS preflight) a JSON request would need.
+- **Setting it up.** The steps are at the top of `apps-script/send-log.gs`: paste it into script.google.com, deploy it as a web app, and copy its URL into `SEND_LOG_URL` in `src/app.js` (done: the button shows only while that's set).
+- **Checked:**
+  - In the real page (Trouble Brewing, 8 seats, with a stand-in for the relay): the box shows once the game is over, the log and note are sent, and the button can't send twice.
+  - Against the deployed web app:
+    - opened without a Google account, it answers `{"ok":true}`;
+    - a log sent as the page sends it was saved;
+    - a game played in a real browser sent its log and showed "Sent. Thank you!". Google's answers let any site read them (`Access-Control-Allow-Origin: *`), so the page can tell whether it got there.
+  - 3 new tests cover the page's wiring and run the relay itself with stand-ins for Google's services. They check the file's name and contents, the email, the settings, and that it turns away anything that isn't a log, a log too long, and the 61st log in an hour.
+  - All 753 tests pass.
+
 ## v2.21.2 — Bug Fixes: a cover story kept after a public ability, the Savant told the same thing twice, hunches on trusted players, the evil team giving itself away on a Goblin vote; Superficial Changes: one press of the Sun to nominate the Storyteller, who shows as selected
 
 - An NPC with a cover story now drops it when they use their ability in public. A Slayer's shot, a Gossip's statement and a Juggler's guesses are each made as that character ("P10 claims Slayer and shoots P9"), but the cover story stayed. In the log that prompted this, the Slayer was a decoy as the Damsel. They shot on Day 2, then on Day 3 still told you "I claim Damsel", and the town's record of their claim was still the Damsel. Now, if anyone has heard the cover story, they come clean in public first: "I said I was the Damsel to draw a Minion's guess; I'm really the Slayer." The town then doesn't hold the changed claim against them. If nobody has heard it yet (a Juggler juggles the morning their cover story starts), they just drop it, which log.txt notes (`claimInPublic()` in `src/abilities.js`).

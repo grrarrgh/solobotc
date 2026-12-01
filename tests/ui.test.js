@@ -585,3 +585,136 @@ test("GoatCounter counts games started and finished, by script and winner only",
   assert.match(app, /render\(\);\s*countEvent\(\s*`Game started: \$\{s\.script\.meta\.name\}`,\s*"game-start",\s*s\.script\.meta\.name,\s*\);/);
   assert.match(app, /if \(!shownGameOver\) \{[\s\S]*?countEvent\(\s*`Game finished: \$\{r\.script\}, \$\{r\.winner\} wins`,\s*"game-end",\s*r\.script,\s*r\.winner,\s*\);/);
 });
+
+const relayCode = read("../apps-script/send-log.gs");
+
+test("Send log: under Download log.txt once the game is over (if it has somewhere to send to, and never in self-play), it posts the log and a note as plain text, once a game", () => {
+  assert.match(html, /<a id="download-log"[\s\S]*?<\/div>\s*<!--[^>]*-->\s*<div id="send-log" class="send-log" hidden>/);
+  assert.match(html, /<textarea\s+id="send-log-note"\s+rows="2"\s+maxlength="2000"/);
+  assert.match(html, /<button id="send-log-button" type="button">/);
+  assert.match(html, /<small id="send-log-status" role="status"><\/small>/);
+  assert.match(css, /\.send-log \{/);
+
+  assert.match(app, /const SEND_LOG_URL =\s*"https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec";/);
+  assert.match(app, /\$\("send-log"\)\.hidden = !SEND_LOG_URL \|\| SELF_PLAY;/);
+  assert.match(app, /if \(logSent \|\| !SEND_LOG_URL \|\| !s\?\.winner\) \{\s*return;/);
+  assert.match(app, /fetch\(SEND_LOG_URL, \{\s*method: "POST",\s*headers: \{ "Content-Type": "text\/plain;charset=utf-8" \},/);
+  assert.match(app, /note: \$\("send-log-note"\)\.value\.trim\(\)\.slice\(0, SEND_LOG_NOTE_MAX\),\s*log: e\.debugLog\(\),/);
+  assert.match(app, /logSent = true;\s*status\.textContent = "Sent\. Thank you!";/);
+  assert.match(app, /alertStart\.clear\(\);\s*resetSendLog\(\);/);
+  assert.match(app, /\$\("send-log-button"\)\.onclick = sendLog;/);
+
+  // (The note's limit is the same on the page and in the relay.)
+  const max = (text, re) => Number(re.exec(text)?.[1]);
+
+  assert.equal(max(app, /const SEND_LOG_NOTE_MAX = (\d+);/), 2000);
+  assert.equal(max(relayCode, /var MAX_NOTE = (\d+);/), 2000);
+});
+
+// The relay (apps-script/send-log.gs), run with stand-ins for Google's
+// services: the Drive folder's files, the emails, the script's settings.
+function relay(props = {}) {
+  const files = [];
+  const mail = [];
+  const cache = new Map();
+  const folder = {
+    createFile(name, text, type) {
+      files.push({ name, text, type });
+      return { getUrl: () => `https://drive.example/${files.length}` };
+    },
+  };
+  const google = {
+    ContentService: {
+      MimeType: { JSON: "json" },
+      createTextOutput: (text) => ({ setMimeType: () => JSON.parse(text) }),
+    },
+    MimeType: { PLAIN_TEXT: "text/plain" },
+    Utilities: { formatDate: () => "2026-12-01 1432" },
+    Session: {
+      getScriptTimeZone: () => "Etc/UTC",
+      getEffectiveUser: () => ({ getEmail: () => "the owner" }),
+    },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props[k] ?? null }) },
+    DriveApp: {
+      getFoldersByName: () => ({ hasNext: () => true, next: () => folder }),
+      getFolderById: () => folder,
+      createFolder: () => folder,
+    },
+    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    CacheService: {
+      getScriptCache: () => ({ get: (k) => cache.get(k) ?? null, put: (k, v) => cache.set(k, v) }),
+    },
+    MailApp: { sendEmail: (to, subject, body) => mail.push({ to, subject, body }) },
+    console: { warn() {} },
+  };
+  const run = new Function(...Object.keys(google), `${relayCode}\nreturn { doPost, doGet, MAX_PER_HOUR };`)(
+    ...Object.values(google),
+  );
+  const post = (x) => run.doPost({ postData: { contents: JSON.stringify(x) } });
+
+  return { ...run, post, files, mail };
+}
+
+const HEADER = "SOLO CLOCKTOWER — DEBUG LOG";
+const game = (x = {}) => ({
+  script: "Trouble Brewing",
+  seed: "abc",
+  winner: "good",
+  note: "",
+  log: `${HEADER}\nScript:  Trouble Brewing`,
+  ...x,
+});
+
+test("the Send log relay saves a log in a Drive file named for the game, with the player's note, and emails a link to it", () => {
+  // (It knows a log by log.txt's first line.)
+  assert.match(read("../src/log.js"), new RegExp(`"${HEADER}"`));
+  assert.match(relayCode, new RegExp(`var LOG_HEADER = "${HEADER}";`));
+  // (No email address in the code: it's a script setting, or the owner's.)
+  assert.doesNotMatch(relayCode, /[\w.+-]+@[\w-]+\.[a-z]{2,}/i);
+
+  const r = relay();
+
+  assert.deepEqual(r.doGet(), { ok: true });
+  assert.deepEqual(r.post(game({ seed: 'a/b:c"d', note: "  The vote hung.  " })), { ok: true });
+  assert.equal(r.files.length, 1);
+  assert.equal(r.files[0].name, "2026-12-01 1432 Trouble Brewing, seed a b c d, good wins.txt");
+  assert.equal(r.files[0].type, "text/plain");
+  assert.equal(r.files[0].text, `Player's note: The vote hung.\n\n${HEADER}\nScript:  Trouble Brewing`);
+  assert.deepEqual(r.mail, [
+    {
+      to: "the owner",
+      subject: "Solo Clocktower log: 2026-12-01 1432 Trouble Brewing, seed a b c d, good wins",
+      body: "Player's note: The vote hung.\n\nhttps://drive.example/1",
+    },
+  ]);
+
+  // (Without a note, just the log; emailed where NOTIFY_EMAIL says, or not
+  // at all with NOTIFY off.)
+  const to = relay({ NOTIFY_EMAIL: "somewhere else" });
+
+  to.post(game());
+  assert.equal(to.files[0].text, `${HEADER}\nScript:  Trouble Brewing`);
+  assert.equal(to.mail[0].to, "somewhere else");
+
+  const quiet = relay({ NOTIFY: "off" });
+
+  assert.deepEqual(quiet.post(game()), { ok: true });
+  assert.equal(quiet.files.length, 1);
+  assert.equal(quiet.mail.length, 0);
+});
+
+test("the Send log relay turns away anything that isn't a log, a log too long, and more than its hourly limit", () => {
+  const r = relay();
+
+  assert.equal(r.post(game({ log: "hello" })).ok, false);
+  assert.equal(r.post(game({ log: `${HEADER}\n${"x".repeat(1000000)}` })).ok, false);
+  assert.equal(r.doPost({ postData: { contents: "not json" } }).ok, false);
+  assert.equal(r.files.length, 0);
+
+  for (let i = 0; i < r.MAX_PER_HOUR; i++) {
+    assert.equal(r.post(game()).ok, true);
+  }
+
+  assert.deepEqual(r.post(game()), { ok: false, error: "Too many logs this hour: try again later." });
+  assert.equal(r.files.length, r.MAX_PER_HOUR);
+});

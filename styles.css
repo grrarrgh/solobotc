@@ -820,6 +820,46 @@ button:disabled {
   color: #f0cf83;
 }
 
+/* The Send log box under Download log.txt: what it sends, an optional
+   note, and the button with how it went. */
+.send-log {
+  max-width: 520px;
+  margin: 12px auto 4px;
+  padding: 10px 12px;
+  border: 1px solid #343a45;
+  border-radius: 7px;
+  color: #ccc;
+  font-size: 0.9rem;
+}
+
+.send-log textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 8px 0 4px;
+  padding: 8px;
+  background: #151820;
+  color: #fff;
+  border: 1px solid #777;
+  border-radius: 7px;
+  font: inherit;
+  resize: vertical;
+}
+
+.send-log-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.send-log-row button {
+  margin: 0;
+  border-color: #b69455;
+  color: #f0cf83;
+  cursor: pointer;
+}
+
 /* ── Clock tower & script sheet ──────────────────────────── */
 
 /* Sits in the centre of the town square, scaled with the circle. */
