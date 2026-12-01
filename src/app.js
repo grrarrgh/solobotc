@@ -1782,8 +1782,8 @@ function reveal() {
   }
 
   updateLogLink();
-  // (Only with somewhere to send it, and never a self-play game's.)
-  $("send-log").hidden = !SEND_LOG_URL || SELF_PLAY;
+  $("send-log").hidden = !canSendLog();
+  lockSendLog($("send-log"));
 
   $("result").innerHTML = `<div class="result-banner">
     <strong>
@@ -1824,8 +1824,8 @@ function reveal() {
   };
 }
 
-// Points the "Download log.txt" links (the Final reveal's, and the menu's)
-// at a fresh copy of the debug log.
+// Points the Final reveal's "Download log.txt" at a fresh copy of the debug
+// log. (Mid-game, the menu has Send log instead: see openSendLog().)
 function updateLogLink() {
   const link = $("download-log");
 
@@ -1839,59 +1839,103 @@ function updateLogLink() {
       { type: "text/plain" },
     ),
   );
-  $("menu-log").href = link.href;
 }
 
 // ── Send log ─────────────────────────────────────────────────
 
-// Where Send log sends a finished game's log: a Google Apps Script web app
-// that saves it in the developer's Google Drive (see
-// apps-script/send-log.gs, which says how to set it up). Empty: no Send log.
+// Where Send log sends a game's log: a Google Apps Script web app that saves
+// it in the developer's Google Drive (see apps-script/send-log.gs, which
+// says how to set it up). Empty: no Send log.
 const SEND_LOG_URL =
   "https://script.google.com/macros/s/AKfycbzqedF-jk3ilhAOS3vhSsP8d-Tq8wDsREo47f0o4qKILsoTthA64-NJhqRAI1GHTmXFAQ/exec";
-// The longest note sent with a log (the textarea's maxlength too).
+// The longest note sent with a log (the textareas' maxlength too).
 const SEND_LOG_NOTE_MAX = 2000;
 
-// Whether this game's log has been sent: once a game.
-let logSent = false;
+// How long the game's record was when its log was last sent: the same log
+// isn't sent twice, but once the game has gone on, it can be sent again.
+let sentAt = null;
+// Whether a log is on its way.
+let sending = false;
 
-// A new game's Send log: nothing sent, no note.
+// Send log is offered with somewhere to send to, and never in self-play.
+const canSendLog = () => Boolean(SEND_LOG_URL) && !SELF_PLAY;
+
+// The two places to send from, each with a note, a button and how it went:
+// the box under the Final reveal's Download log.txt, and the menu's popup.
+const sendLogBoxes = () => [$("send-log"), $("send-log-dialog")];
+const sendLogPart = (box, part) => box.querySelector(`.send-log-${part}`);
+
+// A new game's Send log: nothing sent, no notes.
 function resetSendLog() {
-  logSent = false;
-  $("send-log-note").value = "";
-  $("send-log-note").disabled = false;
-  $("send-log-button").disabled = false;
-  $("send-log-status").textContent = "";
+  sentAt = null;
+
+  for (const box of sendLogBoxes()) {
+    sendLogPart(box, "note").value = "";
+    sendLogPart(box, "status").textContent = "";
+    lockSendLog(box);
+  }
 }
 
-// Sends this game's log (what Download log.txt saves) and your note. As
-// plain text, so the browser sends it straight away: a JSON content type
-// would first ask the web app's permission (a CORS preflight), which Apps
-// Script doesn't answer.
-async function sendLog() {
-  if (logSent || !SEND_LOG_URL || !s?.winner) {
+// A box's note and button are locked while a log is on its way, and once
+// the log as it is now has been sent (which it then says).
+function lockSendLog(box) {
+  const sent = sentAt === s?.audit.length;
+
+  sendLogPart(box, "note").disabled = sending || sent;
+  sendLogPart(box, "button").disabled = sending || sent;
+
+  if (sent && !sending) {
+    sendLogPart(box, "status").textContent = "Sent. Thank you!";
+  }
+}
+
+// The menu's Send log: closes the menu and opens its popup (with no word of
+// an earlier send, unless nothing has happened since).
+function openSendLog() {
+  const box = $("send-log-dialog");
+
+  toggleSizeSettings(false);
+
+  if (!sending) {
+    sendLogPart(box, "status").textContent = "";
+  }
+
+  lockSendLog(box);
+  box.showModal();
+}
+
+// Sends the game's log as it is now (what Download log.txt saves: mid-game,
+// everything so far) and the box's note. As plain text, so the browser
+// sends it straight away: a JSON content type would first ask the web app's
+// permission (a CORS preflight), which Apps Script doesn't answer.
+async function sendLog(box) {
+  if (!canSendLog() || !e || sending || sentAt === s.audit.length) {
     return;
   }
 
-  const status = $("send-log-status");
+  const status = sendLogPart(box, "status");
+  const at = s.audit.length;
+  const body = JSON.stringify({
+    script: s.script.meta.name,
+    seed: s.seed,
+    seats: s.seats,
+    version: s.version,
+    winner: s.winner ?? null,
+    // (Mid-game: how far it got.)
+    stage: s.winner ? "over" : s.phase === "day" ? `Day ${s.day}` : `Night ${s.night}`,
+    note: sendLogPart(box, "note").value.trim().slice(0, SEND_LOG_NOTE_MAX),
+    log: e.debugLog(),
+  });
 
-  $("send-log-button").disabled = true;
-  $("send-log-note").disabled = true;
+  sending = true;
+  lockSendLog(box);
   status.textContent = "Sending…";
 
   try {
     const res = await fetch(SEND_LOG_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({
-        script: s.script.meta.name,
-        seed: s.seed,
-        seats: s.seats,
-        version: s.version,
-        winner: s.winner,
-        note: $("send-log-note").value.trim().slice(0, SEND_LOG_NOTE_MAX),
-        log: e.debugLog(),
-      }),
+      body,
     });
     const answer = await res.json();
 
@@ -1899,12 +1943,14 @@ async function sendLog() {
       throw Error(answer.error ?? "It wasn't saved.");
     }
 
-    logSent = true;
-    status.textContent = "Sent. Thank you!";
+    sentAt = at;
   } catch (err) {
-    $("send-log-button").disabled = false;
-    $("send-log-note").disabled = false;
-    status.textContent = `Couldn't send it (${err.message}). Try again, or use Download log.txt.`;
+    status.textContent = `Couldn't send it (${err.message}). Try again${
+      box === $("send-log") ? ", or use Download log.txt" : " later"
+    }.`;
+  } finally {
+    sending = false;
+    lockSendLog(box);
   }
 }
 
@@ -2362,18 +2408,18 @@ function toggleSizeSettings(open = $("size-popup").hidden) {
   $("size-settings").setAttribute("aria-expanded", String(open));
 
   // While a game is on (even mid-game), the menu shows its seed, its
-  // version and a log.txt of everything so far.
+  // version and Send log, which sends everything so far to the developer.
+  // (Not a log.txt to download mid-game: it gives the game away.)
   const game = Boolean(e) && $("setup").hidden;
 
   $("menu-seed").hidden = !game;
   $("menu-version").hidden = !game;
-  $("menu-log").hidden = !game;
+  $("menu-send-log").hidden = !game || !canSendLog();
   $("report-bug").href = game ? bugReportUrl() : BUG_REPORT_URL;
 
   if (open && game) {
     $("menu-seed").textContent = `Seed: ${s.seed}`;
     $("menu-version").textContent = `Version: ${s.version}`;
-    updateLogLink();
   }
 }
 
@@ -2383,7 +2429,7 @@ const BUG_REPORT_URL_MAX = 7500;
 
 // A new GitHub issue filled in for this game: titled with its script and
 // seed, and its version and log up to the end of Setup (the whole log is too
-// long for a link: the menu's "Download log.txt" gives the rest).
+// long for a link: the menu's Send log sends the rest).
 function bugReportUrl() {
   // (The header, then Setup: the first section.)
   let lines = e.debugLog().split("\n\n=== ").slice(0, 2).join("\n\n=== ").split("\n");
@@ -2399,7 +2445,7 @@ function bugReportUrl() {
         "**What did you expect?**",
         "",
         "",
-        "**Log** (to the end of Setup; for the rest, attach the menu's Download log.txt):",
+        "**Log** (to the end of Setup; for the rest, use the menu's Send log):",
         "```text",
         ...lines,
         ...(cut ? ["… (cut short)"] : []),
@@ -2533,7 +2579,24 @@ document.addEventListener("click", (ev) => {
 
 $("reset").onclick = resetGame;
 $("start").onclick = start;
-$("send-log-button").onclick = sendLog;
+// Send log: from the Final reveal's box, or the menu's popup.
+$("send-log-button").onclick = () => sendLog($("send-log"));
+$("menu-send-log").onclick = openSendLog;
+sendLogPart($("send-log-dialog"), "button").onclick = () => sendLog($("send-log-dialog"));
+$("send-log-close").onclick = () => $("send-log-dialog").close();
+
+// (The popup closes on the dimmed backdrop around it, not on presses inside,
+// where the note is typed.)
+$("send-log-dialog").onclick = (ev) => {
+  const d = $("send-log-dialog");
+  const r = d.getBoundingClientRect();
+  const inside =
+    ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+
+  if (ev.target === d && !inside) {
+    d.close();
+  }
+};
 
 $("ask").onclick = () => {
   try {

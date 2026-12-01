@@ -737,6 +737,20 @@ button:disabled {
   text-decoration: underline;
 }
 
+/* The menu's Send log is a button that looks like the links above it. */
+button.menu-link {
+  width: 100%;
+  margin: 10px 0 0;
+  padding: 8px 0 0;
+  background: none;
+  border: none;
+  border-top: 1px solid #b69455;
+  border-radius: 0;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
 /* The game's seed, under Report a bug: selectable, to copy into a report. */
 .menu-seed {
   display: block;
@@ -820,8 +834,8 @@ button:disabled {
   color: #f0cf83;
 }
 
-/* The Send log box under Download log.txt: what it sends, an optional
-   note, and the button with how it went. */
+/* The Send log box under Download log.txt (and the menu's Send log popup):
+   what it sends, an optional note, and the button with how it went. */
 .send-log {
   max-width: 520px;
   margin: 12px auto 4px;
@@ -832,7 +846,7 @@ button:disabled {
   font-size: 0.9rem;
 }
 
-.send-log textarea {
+.send-log-note {
   display: block;
   box-sizing: border-box;
   width: 100%;
@@ -858,6 +872,20 @@ button:disabled {
   border-color: #b69455;
   color: #f0cf83;
   cursor: pointer;
+}
+
+/* The menu's Send log popup: pressing it doesn't close it (it has a note
+   to type), so it doesn't look pressable like the other popups. (Two
+   classes, to win over .script-dialog's width and cursor further down.) */
+.script-dialog.send-log-dialog {
+  width: min(480px, calc(100vw - 32px));
+  color: #ccc;
+  font-size: 0.9rem;
+  cursor: default;
+}
+
+.script-dialog.send-log-dialog h2 {
+  margin-bottom: 8px;
 }
 
 /* ── Clock tower & script sheet ──────────────────────────── */

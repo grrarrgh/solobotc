@@ -75,8 +75,9 @@ The **Final reveal** shows the Grimoire and a timeline of the whole game;
 optional note) to the developer's Google Drive, through a small Google Apps
 Script web app (`apps-script/send-log.gs`, which says how to set it up; the
 button only shows once `SEND_LOG_URL` in `src/app.js` is set). Mid-game, the
-☰ menu shows the game's seed and has a **Download log.txt** of the game so
-far (for a bug report: it gives everything away).
+☰ menu shows the game's seed and has **Send log**, which sends the game so
+far (for a bug report) the same way. There's no log.txt to download
+mid-game: it would give everything away.
 
 ## Scripts
 

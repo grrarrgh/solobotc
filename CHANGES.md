@@ -2,6 +2,19 @@
 
 Newest first. Each release is headed with its version, the one log.txt's `Version:` line shows (from `version` in `src/setup.js` and `package.json`): a release with new features or improvements raises the middle number (2.5.0), one with only bug fixes or superficial changes the last (2.5.1). An entry without one shipped as the version below it; versions before 2.4.0 weren't recorded here.
 
+## v2.23.0 — Improvements: Send log in the ☰ menu, in place of Download log.txt
+
+- **The ☰ menu's "Download log.txt" is now "Send log".** Pressing it opens a popup like the Final reveal's Send log box: what gets sent, an optional note ("What happened?"), Send log, and Close. It sends the game's log so far to the developer, mid-game or after. Players no longer download a log mid-game, which gave the whole game away; the Final reveal keeps its Download log.txt. The popup closes with Close, Escape or the dimmed backdrop, not when you press inside it to type.
+- **The same log is never sent twice.** Once sent, both boxes say "Sent. Thank you!" and are locked until the game goes on (`sentAt`, the length of the game's record when it was sent). In the test below, a log sent on Day 1 could be sent again once that day had ended.
+- **A mid-game log is named for how far it got.** The page also sends the game's stage ("Day 3"), and the relay names the file "2026-12-02 1015 Trouble Brewing, seed abc, Day 3.txt" in place of "…, ? wins". This takes effect once the new `apps-script/send-log.gs` is deployed as a new version of the same deployment.
+- **Report a bug** now says to use the menu's Send log for the rest of the log, rather than attach the menu's Download log.txt.
+- **Checked:**
+  - In the real page (Trouble Brewing, 8 seats, with a stand-in for the relay):
+    - from the menu on Day 1, the popup sent the log with its note and stage "Day 1", then locked;
+    - after that day, it could send again;
+    - at the end, the reveal's box sent the finished log ("over", evil wins) and stayed locked after a redraw.
+  - The tests cover both boxes, the menu and the new file name. All 753 pass.
+
 ## v2.22.0 — New Features: Send log, one press to send a finished game's log to the developer
 
 - **A Send log button under Download log.txt** once a game is over. It sends the same log as log.txt, with an optional note ("Anything to add?", up to 2,000 characters), and says whether it got there: "Sent. Thank you!", or why not, with Download log.txt to fall back on. It sends once a game, and never in self-play.

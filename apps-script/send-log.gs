@@ -1,6 +1,6 @@
 // Solo Clocktower's "Send log" relay: a Google Apps Script web app that takes
-// a finished game's log from the Final reveal's Send log button (see
-// sendLog() in src/app.js) and saves it as a .txt file in a Google Drive
+// a game's log from Send log (the Final reveal's box, or the menu's, mid-game:
+// see sendLog() in src/app.js) and saves it as a .txt file in a Google Drive
 // folder, then emails you that it came.
 //
 // Nothing in this file is secret, and it never runs in the game. The web app
@@ -40,8 +40,9 @@ var MAX_NOTE = 2000;
 var MAX_PER_HOUR = 60;
 
 // The page sends a game's log: { script, seed, seats, version, winner,
-// note, log } as JSON (as plain text, so the browser sends it without asking
-// first: see sendLog() in src/app.js).
+// stage, note, log } as JSON (as plain text, so the browser sends it without
+// asking first: see sendLog() in src/app.js). A log sent mid-game, from the
+// menu, has no winner, and its stage says how far it got ("Day 3").
 function doPost(e) {
   try {
     var x = JSON.parse(e.postData.contents);
@@ -78,8 +79,9 @@ function reply(x) {
   );
 }
 
-// "2026-12-01 1432 Trouble Brewing, seed abc, good wins.txt" (when it came,
-// in the script's time zone; nothing a file name can't hold).
+// "2026-12-01 1432 Trouble Brewing, seed abc, good wins.txt", or, mid-game,
+// "..., seed abc, Day 3.txt" (when it came, in the script's time zone;
+// nothing a file name can't hold).
 function fileName(x) {
   var clean = function (v) {
     return String(v || "?")
@@ -88,10 +90,9 @@ function fileName(x) {
       .slice(0, 60);
   };
   var when = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HHmm");
+  var outcome = x.winner ? clean(x.winner) + " wins" : clean(x.stage || "unfinished");
 
-  return (
-    when + " " + clean(x.script) + ", seed " + clean(x.seed) + ", " + clean(x.winner) + " wins.txt"
-  );
+  return when + " " + clean(x.script) + ", seed " + clean(x.seed) + ", " + outcome + ".txt";
 }
 
 // The folder the logs go in: FOLDER_ID's, or the one named FOLDER (made the

@@ -108,12 +108,13 @@
               ><span aria-hidden="true">🐛</span> Report a bug</a
             >
             <!-- While a game is on: its seed and version (for a bug report),
-                 and its log so far (see app.js toggleSizeSettings()). -->
+                 and Send log, which sends its log so far to the developer
+                 (see app.js toggleSizeSettings() and openSendLog()). -->
             <small id="menu-seed" class="menu-seed" hidden></small>
             <small id="menu-version" class="menu-seed menu-version" hidden></small>
-            <a id="menu-log" class="menu-link" download="log.txt" hidden
-              ><span aria-hidden="true">📜</span> Download log.txt</a
-            >
+            <button id="menu-send-log" type="button" class="menu-link" hidden>
+              <span aria-hidden="true">📨</span> Send log
+            </button>
           </div>
         </div>
         <h1>Solo Clocktower</h1>
@@ -554,15 +555,16 @@
             </label>
             <textarea
               id="send-log-note"
+              class="send-log-note"
               rows="2"
               maxlength="2000"
               placeholder="Anything to add? (optional)"
             ></textarea>
             <div class="send-log-row">
-              <button id="send-log-button" type="button">
+              <button id="send-log-button" type="button" class="send-log-button">
                 <span aria-hidden="true">📨</span> Send log
               </button>
-              <small id="send-log-status" role="status"></small>
+              <small id="send-log-status" class="send-log-status" role="status"></small>
             </div>
           </div>
         </section>
@@ -601,6 +603,32 @@
     <!-- Dawn and dusk: what just happened (from the Public Log). -->
     <dialog id="phase-dialog" class="script-dialog phase-dialog">
       <div id="phase-sheet"></div>
+    </dialog>
+
+    <!-- The menu's Send log: the game's log so far, with a note, sent to the
+         developer (see app.js openSendLog()). Closes with Close, Escape or
+         the dimmed backdrop, not when the note is pressed. -->
+    <dialog id="send-log-dialog" class="script-dialog send-log-dialog">
+      <h2>Send log</h2>
+      <label for="menu-send-log-note">
+        Send this game's log so far to the developer: what's gone wrong, or
+        anything else. It's for the developer only (it gives the game away),
+        with no personal details.
+      </label>
+      <textarea
+        id="menu-send-log-note"
+        class="send-log-note"
+        rows="3"
+        maxlength="2000"
+        placeholder="What happened? (optional)"
+      ></textarea>
+      <div class="send-log-row">
+        <button type="button" class="send-log-button">
+          <span aria-hidden="true">📨</span> Send log
+        </button>
+        <button id="send-log-close" type="button">Close</button>
+        <small class="send-log-status" role="status"></small>
+      </div>
     </dialog>
 
     <script type="module" src="src/app.js"></script>

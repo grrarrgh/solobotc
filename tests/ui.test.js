@@ -317,10 +317,12 @@ test("the setup page starts on Trouble Brewing, with the seed under a collapsed 
   assert.doesNotMatch(html, /<details id="advanced-options"[^>]*\bopen\b/);
 });
 
-test("the menu shows the game's seed and version under Report a bug, and its log.txt mid-game", () => {
-  assert.match(html, /id="report-bug"[\s\S]*?<small id="menu-seed" class="menu-seed" hidden><\/small>\s*<small id="menu-version" class="menu-seed menu-version" hidden><\/small>\s*<a id="menu-log" class="menu-link" download="log.txt" hidden/);
-  assert.match(app, /\$\("menu-seed"\)\.textContent = `Seed: \$\{s\.seed\}`;\s*\$\("menu-version"\)\.textContent = `Version: \$\{s\.version\}`;\s*updateLogLink\(\);/);
-  assert.match(app, /\$\("menu-log"\)\.href = link\.href;/);
+test("the menu shows the game's seed and version under Report a bug, and Send log (not a log.txt to download) mid-game", () => {
+  assert.match(html, /id="report-bug"[\s\S]*?<small id="menu-seed" class="menu-seed" hidden><\/small>\s*<small id="menu-version" class="menu-seed menu-version" hidden><\/small>\s*<button id="menu-send-log" type="button" class="menu-link" hidden>/);
+  assert.match(app, /\$\("menu-seed"\)\.textContent = `Seed: \$\{s\.seed\}`;\s*\$\("menu-version"\)\.textContent = `Version: \$\{s\.version\}`;/);
+  assert.match(app, /\$\("menu-send-log"\)\.hidden = !game \|\| !canSendLog\(\);/);
+  assert.doesNotMatch(html + app, /menu-log/);
+  assert.match(css, /button\.menu-link \{/);
 });
 
 test("Report a bug mid-game fills in the issue (script and seed, version, log to the end of Setup)", () => {
@@ -588,21 +590,39 @@ test("GoatCounter counts games started and finished, by script and winner only",
 
 const relayCode = read("../apps-script/send-log.gs");
 
-test("Send log: under Download log.txt once the game is over (if it has somewhere to send to, and never in self-play), it posts the log and a note as plain text, once a game", () => {
+test("Send log: under Download log.txt once the game is over, and in the menu's popup mid-game (with somewhere to send to, and never in self-play), it posts the log so far and a note as plain text, never the same log twice", () => {
+  // (The Final reveal's box, and the menu's popup: a note, a button, how it
+  // went.)
   assert.match(html, /<a id="download-log"[\s\S]*?<\/div>\s*<!--[^>]*-->\s*<div id="send-log" class="send-log" hidden>/);
-  assert.match(html, /<textarea\s+id="send-log-note"\s+rows="2"\s+maxlength="2000"/);
-  assert.match(html, /<button id="send-log-button" type="button">/);
-  assert.match(html, /<small id="send-log-status" role="status"><\/small>/);
+  assert.match(html, /<dialog id="send-log-dialog" class="script-dialog send-log-dialog">/);
+
+  for (const [id, rows] of [["send-log-note", 2], ["menu-send-log-note", 3]]) {
+    assert.match(html, new RegExp(`<textarea\\s+id="${id}"\\s+class="send-log-note"\\s+rows="${rows}"\\s+maxlength="2000"`));
+  }
+
+  assert.equal(html.match(/class="send-log-button"/g).length, 2);
+  assert.equal(html.match(/class="send-log-status" role="status"/g).length, 2);
   assert.match(css, /\.send-log \{/);
+  assert.match(css, /\.script-dialog\.send-log-dialog \{[^}]*cursor: default;/);
 
   assert.match(app, /const SEND_LOG_URL =\s*"https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec";/);
-  assert.match(app, /\$\("send-log"\)\.hidden = !SEND_LOG_URL \|\| SELF_PLAY;/);
-  assert.match(app, /if \(logSent \|\| !SEND_LOG_URL \|\| !s\?\.winner\) \{\s*return;/);
+  assert.match(app, /const canSendLog = \(\) => Boolean\(SEND_LOG_URL\) && !SELF_PLAY;/);
+  assert.match(app, /\$\("send-log"\)\.hidden = !canSendLog\(\);/);
+  // (Not while one is on its way, nor the same log again: once the game has
+  // gone on, it can be sent again.)
+  assert.match(app, /if \(!canSendLog\(\) \|\| !e \|\| sending \|\| sentAt === s\.audit\.length\) \{\s*return;/);
   assert.match(app, /fetch\(SEND_LOG_URL, \{\s*method: "POST",\s*headers: \{ "Content-Type": "text\/plain;charset=utf-8" \},/);
-  assert.match(app, /note: \$\("send-log-note"\)\.value\.trim\(\)\.slice\(0, SEND_LOG_NOTE_MAX\),\s*log: e\.debugLog\(\),/);
-  assert.match(app, /logSent = true;\s*status\.textContent = "Sent\. Thank you!";/);
+  assert.match(app, /winner: s\.winner \?\? null,\s*\/\/[^\n]*\n\s*stage: s\.winner \? "over" : s\.phase === "day" \? `Day \$\{s\.day\}` : `Night \$\{s\.night\}`,/);
+  assert.match(app, /note: sendLogPart\(box, "note"\)\.value\.trim\(\)\.slice\(0, SEND_LOG_NOTE_MAX\),\s*log: e\.debugLog\(\),/);
+  assert.match(app, /sentAt = at;/);
+  assert.match(app, /if \(sent && !sending\) \{\s*sendLogPart\(box, "status"\)\.textContent = "Sent\. Thank you!";/);
   assert.match(app, /alertStart\.clear\(\);\s*resetSendLog\(\);/);
-  assert.match(app, /\$\("send-log-button"\)\.onclick = sendLog;/);
+  assert.match(app, /\$\("send-log-button"\)\.onclick = \(\) => sendLog\(\$\("send-log"\)\);/);
+  assert.match(app, /\$\("menu-send-log"\)\.onclick = openSendLog;/);
+  assert.match(app, /function openSendLog\(\) \{[\s\S]*?toggleSizeSettings\(false\);[\s\S]*?box\.showModal\(\);/);
+  // (The popup closes on its backdrop, not on presses inside it.)
+  assert.match(app, /if \(ev\.target === d && !inside\) \{\s*d\.close\(\);/);
+  assert.match(app, /"\*\*Log\*\* \(to the end of Setup; for the rest, use the menu's Send log\):"/);
 
   // (The note's limit is the same on the page and in the relay.)
   const max = (text, re) => Number(re.exec(text)?.[1]);
@@ -687,6 +707,10 @@ test("the Send log relay saves a log in a Drive file named for the game, with th
       body: "Player's note: The vote hung.\n\nhttps://drive.example/1",
     },
   ]);
+
+  // (Sent mid-game, from the menu: named for how far it got.)
+  r.post(game({ winner: null, stage: "Day 3" }));
+  assert.equal(r.files[1].name, "2026-12-01 1432 Trouble Brewing, seed abc, Day 3.txt");
 
   // (Without a note, just the log; emailed where NOTIFY_EMAIL says, or not
   // at all with NOTIFY off.)
